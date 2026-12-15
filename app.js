@@ -22,40 +22,49 @@
   function plain(o) { return (o.km ? o.km + '\n' : '') + o.en; }
 
   /* ---------- 入口 ---------- */
-  function entrance(tec) {
+  function entrance() {
     stopEntry();
-    var h = head('') + intro();
-    if (!tec) {
-      h += '<section class="panel">' + two(L('choose_tec')) + '<div class="tecs big">' +
-        boot.tecs.filter(function (t) { return t.active; }).map(function (t) {
-          return '<button class="tec ' + esc(t.id) + '" data-tec="' + esc(t.id) + '">' + esc(t.en) + '</button>';
-        }).join('') + '</div></section>';
-    } else {
-      h += '<section class="panel"><div class="tec ' + esc(tec) + '">' + esc(tec) + '</div>' +
-        '<div style="margin-top:14px">' + two(L('choose_mode')) + '</div>' +
-        '<button class="btn wide" data-mode="enter">' + two(L('mode_enter')) + '</button>' +
-        '<button class="btn wide" data-mode="view">' + two(L('mode_view')) + '</button>' +
-        '<button class="btn" data-back>← ' + line1(L('back')) + '</button></section>';
-    }
-    app.innerHTML = h;
+    var tec = me.tec || '';
+    app.innerHTML = head('') +
+      '<section class="panel">' + two(L('choose_tec')) + '<div class="tecs big" role="radiogroup">' +
+      boot.tecs.filter(function (t) { return t.active; }).map(function (t) {
+        return '<button class="tec ' + esc(t.id) + '" role="radio" data-tec="' + esc(t.id) + '">' + esc(t.en) + '</button>';
+      }).join('') + '</div></section>' +
+      '<section class="panel"><label for="name">' + two(L('your_name')) + '</label>' +
+      '<input id="name" lang="en" maxlength="100" autocomplete="name" autocapitalize="words" spellcheck="false" placeholder="Sok Dara" value="' + esc(me.name || '') + '">' +
+      '<div id="name-ng" class="ask" role="alert" hidden>' + two(L('name_english')) + '</div></section>' +
+      '<section class="panel">' + two(L('choose_mode')) +
+      '<button class="btn wide" data-mode="enter">' + two(L('mode_enter')) + '</button>' +
+      '<button class="btn wide" data-mode="view">' + two(L('mode_view')) + '</button></section>';
     window.scrollTo(0, 0);
-    if (tec) {
-      /* 入口の2つ目では、選ぶ部分が見えるように説明文を飛ばす */
-      app.querySelector('[data-mode]').closest('section').scrollIntoView();
+
+    var name = document.getElementById('name');
+    function nameOk() {
+      var v = name.value.trim();
+      /* 英語の文字（アクセント付きも可）で始まる名前だけ。クメール語や日本語の文字は受け付けない */
+      return /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .,'\u2019()\-]*$/.test(v);
     }
+    function refresh() {
+      app.querySelectorAll('[data-tec]').forEach(function (b) {
+        var on = b.dataset.tec === tec;
+        b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+      });
+      document.getElementById('name-ng').hidden = !name.value.trim() || nameOk();
+      app.querySelectorAll('[data-mode]').forEach(function (b) { b.disabled = !tec || !nameOk(); });
+    }
+    app.oninput = refresh;
     app.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.tec) {
-        /* 前と違うTECなら、まちがいでないか確かめる */
-        if (me.tec && me.tec !== b.dataset.tec &&
-            !confirm(me.tec + ' → ' + b.dataset.tec + '\n\n' + plain(L('switch_tec')))) return;
-        me = { tec: b.dataset.tec, mode: '', name: me.tec === b.dataset.tec ? me.name : '' };
-        store.set('me', me);
-        entrance(me.tec);
-      } else if (b.dataset.mode) {
-        me.mode = b.dataset.mode; store.set('me', me); show();
-      } else if ('back' in b.dataset) entrance('');
+      if (b.dataset.tec) { tec = b.dataset.tec; refresh(); return; }
+      if (!b.dataset.mode) return;
+      /* 前と違うTECなら、まちがいでないか確かめる */
+      if (me.tec && me.tec !== tec && !confirm(me.tec + ' \u2192 ' + tec + '\n\n' + plain(L('switch_tec')))) return;
+      me = { tec: tec, mode: b.dataset.mode, name: name.value.trim() };
+      store.set('me', me);
+      app.oninput = null;
+      show();
     };
+    refresh();
   }
 
   function head(tec, status) {
@@ -90,7 +99,7 @@
     window.scrollTo(0, 0);
   }
 
-  function homeClick(e) { if (e.target.closest('[data-home]')) { me.mode = ''; store.set('me', me); entrance(me.tec); } }
+  function homeClick(e) { if (e.target.closest('[data-home]')) { me.mode = ''; store.set('me', me); entrance(); } }
 
   /* =====================================================================
      入力
@@ -112,8 +121,6 @@
     typedAt = {}; savedAt = {}; seen = {}; trTries = {}; pollAt = 0; retryAt = 0; online = navigator.onLine !== false;
 
     app.innerHTML = head(me.tec, true) + intro() +
-      '<section class="panel"><label for="name">' + line1(L('your_name')) + ' <span class="en">(' + esc(L('optional').en) + ')</span></label>' +
-      '<input id="name" maxlength="100" autocomplete="name" value="' + esc(me.name || '') + '"></section>' +
       '<div class="sec">' + two(L('section_title')) + '</div>' +
       boot.items.map(function (it) {
         return '<section class="panel item ' + esc(me.tec) + '" id="i-' + it.id + '">' + itemTitle(it) +
@@ -148,7 +155,6 @@
       paint(c.dataset.item); finish(); tick();
     };
     app.oninput = function (e) {
-      if (e.target.id === 'name') { me.name = e.target.value; store.set('me', me); return; }
       var k = e.target.dataset.key; if (!k) return;
       var en = entry(k);
       en.r = e.target.value; en.tr = true; trTries[k] = 0;
@@ -308,10 +314,10 @@
   /* ---------- はじまり ---------- */
   function show() {
     var ok = boot.tecs.some(function (t) { return t.active && t.id === me.tec; });
-    if (!ok) return entrance('');
+    if (!ok || !me.name) return entrance();
     if (me.mode === 'enter') return enter();
     if (me.mode === 'view') return viewer();
-    entrance('');
+    entrance();
   }
 
   function start() {
