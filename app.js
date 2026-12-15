@@ -70,7 +70,8 @@
   function head(tec, status) {
     return '<header class="top"><div class="row">' +
       (tec ? '<button class="btn small" data-home>← ' + esc(L('back').en) + '</button><span class="tec tag ' + esc(tec) + '">' + esc(tec) + '</span>' : '<b>' + esc(L('app_title').en) + '</b>') +
-      (status ? '<span id="net" class="net" role="status"></span>' : '') + '</div></header>' +
+      (status ? '<span id="net" class="net" role="status"></span>' : '') + '</div>' +
+      (status ? '<div id="others" class="strip" role="status" hidden></div>' : '') + '</header>' +
       (boot.testMode ? '<div class="test">TEST MODE（クメール語は機械翻訳を含みます）</div>' : '');
   }
 
@@ -94,11 +95,42 @@
         return '<div class="opt"><span class="code ' + o.code + '">' + o.code + '</span><div>' + two(o) + '</div></div>';
       }).join('') + '</section>' +
       '<div class="sec">' + two(L('section_title')) + '</div>' +
-      boot.items.map(function (it) { return '<section class="panel item ' + esc(me.tec) + '">' + itemTitle(it) + '</section>'; }).join('') +
+      '<div id="v-state" class="note" role="status">' + line1(L('loading')) + '</div>' +
+      boot.items.map(function (it) {
+        return '<section class="panel item ' + esc(me.tec) + '">' + itemTitle(it) + '<div class="now" id="n-' + it.id + '"></div></section>';
+      }).join('') +
       '<section class="panel">' + two(L('comment_title')) + '<div class="para">' + two(L('comment_prompt')) + '</div></section>';
     app.onclick = homeClick;
     window.scrollTo(0, 0);
+
+    /* 自分のTECの「いまの選択」を、3秒ごとに読む */
+    var waiting = false, mine;
+    function look() {
+      if (waiting || document.hidden) return;
+      waiting = true;
+      S4.get('tec', { tec: me.tec }).then(function (j) {
+        waiting = false;
+        if (mine !== viewTimer) return;
+        if (!j.ok) throw new Error(j.error);
+        var any = Object.keys(j.items).length;
+        set('v-state', line1(L(j.submitted ? 'status_submitted' : any ? 'status_in_progress' : 'status_not_started')));
+        boot.items.forEach(function (it) {
+          var a = j.items[it.id], o = a && boot.options.filter(function (x) { return x.code === a.o; })[0];
+          set('n-' + it.id, '<div class="cap">' + line1(L('current_choice')) + '</div>' + (o
+            ? '<div class="opt"><span class="code ' + o.code + '">' + o.code + '</span><div>' + two(o) + '</div></div>'
+            : '<div class="muted">' + line1(L('not_chosen')) + '</div>'));
+        });
+      }).catch(function () {
+        waiting = false;
+        if (mine === viewTimer) set('v-state', '⚠ ' + line1(L('retrying')));
+      });
+    }
+    viewTimer = mine = setInterval(look, POLL);
+    look();
   }
+  var viewTimer = null;
+  /* 中身が変わったときだけ書きかえる */
+  function set(id, html) { var el = document.getElementById(id); if (el && el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
 
   function homeClick(e) { if (e.target.closest('[data-home]')) { me.mode = ''; store.set('me', me); entrance(); } }
 
@@ -109,7 +141,7 @@
      内容は変わるたびに端末に残す。送れなければ残ったまま、つながったら送る。
      ===================================================================== */
   var d = null, timer = null, busy = false, online = true, retryAt = 0, pollAt = 0, trTries = {};
-  var typedAt = {}, savedAt = {}, seen = {};
+  var typedAt = {}, savedAt = {}, seen = {}, wantSubmit = false;
 
   function keep() { store.set('data.' + me.tec, d); }
   function entry(key) { return key === 'comment' ? d.comment : (d.items[key] || (d.items[key] = { o: '', r: '' })); }
@@ -119,9 +151,9 @@
   function enter() {
     stopEntry();
     d = store.get('data.' + me.tec, null) || { items: {}, comment: { r: '' } };
-    typedAt = {}; savedAt = {}; seen = {}; trTries = {}; pollAt = 0; retryAt = 0; online = navigator.onLine !== false;
+    typedAt = {}; savedAt = {}; seen = {}; wantSubmit = false; trTries = {}; pollAt = 0; retryAt = 0; online = navigator.onLine !== false;
 
-    app.innerHTML = head(me.tec, true) + intro() +
+    app.innerHTML = head(me.tec, true) + '<div id="lock-top" class="strip" hidden></div>' + intro() +
       '<div class="sec">' + two(L('section_title')) + '</div>' +
       boot.items.map(function (it) {
         return '<section class="panel item ' + esc(me.tec) + '" id="i-' + it.id + '">' + itemTitle(it) +
@@ -140,15 +172,21 @@
       '<section class="panel" id="finish"></section>';
 
     keys().forEach(function (k) { box(k).value = entry(k).r; if (k !== 'comment') paint(k); });
-    finish();
     net();
+    lock();
     window.scrollTo(0, 0);
 
     app.onclick = function (e) {
       if (e.target.closest('[data-home]')) return homeClick(e);
       var go = e.target.closest('[data-go]');
       if (go) return document.getElementById('i-' + go.dataset.go).scrollIntoView({ behavior: 'smooth' });
-      var c = e.target.closest('.choice'); if (!c) return;
+      if (e.target.closest('[data-submit]')) {
+        if (missing().length || !confirm(plain(L('submit_confirm')))) return;
+        wantSubmit = true;                 /* まだ送っていない分を送り切ってから確定する */
+        keys().forEach(function (k) { typedAt[k] = 0; });
+        finish(); tick(); return;
+      }
+      var c = e.target.closest('.choice'); if (!c || d.locked) return;
       var en = entry(c.dataset.item);
       if (en.o === c.dataset.code) return;
       en.o = c.dataset.code;
@@ -156,7 +194,7 @@
       paint(c.dataset.item); finish(); tick();
     };
     app.oninput = function (e) {
-      var k = e.target.dataset.key; if (!k) return;
+      var k = e.target.dataset.key; if (!k || d.locked) return;
       var en = entry(k);
       en.r = e.target.value; en.tr = true; trTries[k] = 0;
       touch(k); typedAt[k] = Date.now();
@@ -173,7 +211,7 @@
   /* 画面を離れるとき、まだ送っていない分をすぐ送る。
      届いたか確かめられなくても大丈夫：端末に残っていて、次に開いたとき同じIDで送り直す */
   function sendNow() {
-    if (!timer || !d) return;
+    if (!timer || !d || d.locked) return;
     keys().forEach(function (k) {
       var en = entry(k); if (!en.dirty) return;
       if (k === 'comment') S4.post('saveComment', { tec: me.tec, text: en.r }).catch(function () {});
@@ -184,6 +222,7 @@
 
   function stopEntry() {
     sendNow();
+    clearInterval(viewTimer); viewTimer = null;
     clearInterval(timer); timer = null;
     app.oninput = null; app.removeEventListener('focusout', onBlur);
   }
@@ -210,13 +249,33 @@
   }
 
   function finish() {
+    if (d.locked) return set('finish', '<div class="done"><span>✓</span><div>' + two(L('submitted_msg')) + '</div></div>');
     var m = missing();
-    document.getElementById('finish').innerHTML =
+    set('finish',
       (m.length ? '<div>' + line1(L('missing_items')) + '</div><div class="chips">' + m.map(function (k) {
         return '<button class="btn small" data-go="' + k + '">' + k + '</button>';
       }).join('') + '</div>' : '') +
-      '<button class="btn wide" disabled>' + two(L('submit')) + '</button>' +
-      '<div class="muted">（確定ボタンは第2段階で動きます）</div>';
+      '<button class="btn wide main" data-submit' + (m.length || !online || wantSubmit ? ' disabled' : '') + '>' +
+      two(L(wantSubmit ? 'saving' : 'submit')) + '</button>' +
+      (online ? '' : '<div>' + line1(L('offline')) + '</div>'));
+  }
+
+  /* 確定済みなら読むだけにする。取り消されたら、また書けるようにする */
+  function lock() {
+    var on = !!d.locked, top = document.getElementById('lock-top');
+    app.classList.toggle('locked', on);
+    app.querySelectorAll('.choice').forEach(function (b) { b.disabled = on; });
+    app.querySelectorAll('textarea').forEach(function (t) { t.readOnly = on; });
+    top.hidden = !on; top.innerHTML = on ? '✓ ' + line1(L('submitted_msg')) : '';
+    finish();
+  }
+  function setLocked(on) {
+    if (!!d.locked === on) return;
+    d.locked = on; wantSubmit = false;
+    /* ほかの端末が先に確定していたら、まだ送っていない分は捨てて、確定した内容を出す */
+    if (on) keys().forEach(function (k) { entry(k).dirty = false; savedAt[k] = 0; });
+    if (on && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    keep(); lock(); net(); pollAt = 0;
   }
 
   function net() {
@@ -226,6 +285,7 @@
     if (n.dataset.k === key) return;
     n.dataset.k = key; n.className = 'net ' + key;
     n.innerHTML = (online ? (dirty ? '… ' : '✓ ') : '⚠ ') + line1(L(key));
+    finish();
   }
 
   /* 1秒ごとに呼ばれ、やることを1つずつ進める：保存 → 翻訳 → 読み取り */
@@ -242,10 +302,18 @@
       return run(k === 'comment'
         ? S4.post('saveComment', { tec: tec, text: en.r })
         : S4.post('saveAnswer', { id: id, tec: tec, item: k, option: en.o, reason: en.r, name: me.name || '', device: device }),
-      function () {
+      function (j) {
+        if (j.locked) return setLocked(true);
         savedAt[k] = Date.now();
         if (en.id === id) en.dirty = false;   /* 送っている間に書き足していたら、もう一度送る */
         keep(); net();
+      });
+    }
+
+    if (wantSubmit && !keys().some(function (x) { return entry(x).dirty; })) {
+      return run(S4.post('submit', { tec: tec }), function (j) {
+        wantSubmit = false;
+        if (j.submitted) setLocked(true); else { pollAt = 0; finish(); }
       });
     }
 
@@ -265,7 +333,7 @@
 
     if (now >= pollAt && !document.hidden) {
       pollAt = now + POLL;
-      run(S4.get('tec', { tec: tec }), merge);
+      run(S4.get('tec', { tec: tec, device: device }), merge);
     }
   }
 
@@ -282,7 +350,7 @@
     }).catch(function (e) {
       busy = false;
       if (mine !== timer) return;
-      online = false; retryAt = Date.now() + 4000; net();
+      online = false; wantSubmit = false; retryAt = Date.now() + 4000; net(); finish();
       if (window.console) console.warn('S4:', e && e.message);
     });
   }
@@ -291,6 +359,10 @@
      書いている途中の欄と、まだ送っていない欄には触らない */
   function merge(j) {
     var changed = false;
+    setLocked(!!j.submitted);
+    var w = document.getElementById('others');
+    w.hidden = !(j.others > 0) || !!d.locked;
+    set('others', '⚠ ' + line1(L('other_device')));
     keys().forEach(function (k) {
       var s = (k === 'comment' ? j.comment : j.items[k]) || { o: '', r: '', en: '', km: '' };
       var en = entry(k), b = box(k);

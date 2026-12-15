@@ -97,3 +97,34 @@ button.tec { border: 4px solid transparent; position: relative; padding: 12px 4p
 button.tec.on { border-color: var(--board-2); outline: 3px solid var(--chalk); }
 button.tec.on::before { content: "✓"; position: absolute; top: 0; right: 8px; font-size: 16px; }
 .ask { margin-top: 10px; border-left: 4px solid var(--chalk); padding-left: 12px; }
+
+/* ---------- 第2段階：確定・注意・いまの選択 ---------- */
+.strip { border: 1.5px solid var(--chalk); border-radius: 10px; padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+.strip .km { font-size: 15px; }
+.btn.main { background: var(--chalk); color: var(--ink); border-color: var(--chalk); }
+.btn.main .en { color: #4c5852; }
+.done { display: flex; gap: 10px; font-size: 20px; }
+.now { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+.cap .km { font-size: 15px; } .cap .en { font-size: 13px; }
+.now .opt .km { font-size: 17px; font-weight: 400; } .now .code { background: var(--chalk); color: var(--ink); border-color: var(--chalk); } .now .code.F { border-color: var(--ink); outline: 2px dashed var(--chalk); }
+.locked .choice { cursor: default; opacity: 1; } .locked .choice:not(.on) { opacity: .45; }
+.locked textarea { border-style: dashed; resize: none; }
+
+/* ---------- Kin画面・運営の閲覧画面 ---------- */
+.adm { max-width: 1280px; font-family: "Inter", "Noto Sans JP", "Noto Sans Khmer", sans-serif; }
+.adm .top .row { flex-wrap: wrap; }
+.adm .km { font-size: 17px; line-height: 1.6; font-weight: 400; }
+.langs { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.cols > .panel { margin: 14px 0 0; }
+.state { font-size: 22px; font-weight: 700; margin: 10px 0 6px; }
+.adm dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; margin: 8px 0; }
+.adm dt { color: var(--chalk-dim); font-size: 14px; } .adm dd { margin: 0; }
+.q { font-weight: 700; margin-bottom: 10px; }
+.cell { border-top: 4px solid var(--line); padding-top: 8px; overflow-wrap: anywhere; }
+.cell.PTEC { border-top-color: var(--ptec); } .cell.BTEC { border-top-color: var(--btec); } .cell.KCTEC { border-top-color: var(--kctec); }
+.cell .who { display: block; font-size: 13px; color: var(--chalk-dim); margin-bottom: 6px; }
+.cell .code { width: 44px; margin-bottom: 6px; }
+.why { white-space: pre-wrap; }
+.orig { font-size: 14px; margin-top: 6px; white-space: pre-wrap; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }

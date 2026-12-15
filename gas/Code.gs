@@ -6,7 +6,7 @@
      ADMIN_PASS / VIEW_KEY / TEST_MODE という名前で入れます（手順書を参照）。
    ===================================================================== */
 
-var APP_VERSION = 'v0.2（第1段階）';
+var APP_VERSION = 'v0.3（第2段階）';
 
 var TAB = {
   tec: 'TEC',
@@ -89,7 +89,7 @@ function doGet(e) {
     switch (p.action) {
       case 'boot':  return json_(boot_());
       case 'check': return json_(check_());
-      case 'tec':   return json_(tecNow_(p.tec));
+      case 'tec':   return json_(tecNow_(p));
       default:      return json_({ ok: true, version: APP_VERSION });
     }
   } catch (err) {
@@ -140,6 +140,10 @@ function doPost(e) {
       case 'saveAnswer':  return json_(saveAnswer_(b));
       case 'saveComment': return json_(saveComment_(b));
       case 'translate':   return json_(translateLatest_(b));
+      case 'submit':      return json_(submit_(b));
+      case 'adminBoot':   return json_(adminBoot_(b));
+      case 'dash':        return json_(dash_(b));
+      case 'unlock':      return json_(unlock_(b));
       default:            return json_({ ok: false, error: 'unknown action' });
     }
   } catch (err) {
@@ -149,28 +153,165 @@ function doPost(e) {
 
 /* ---------- 回答の読み書き ---------- */
 
-/* 1つのTECの、いまの回答と追加コメント（3秒だけ覚えておく） */
-function tecNow_(tec) {
-  if (!tecOk_(tec)) return { ok: false, error: 'unknown tec' };
+/* 1つのTECのいまの内容（運営用。日本語訳や記入者の名前も入る）。
+   書き込みのたびに番号（v.TEC）が変わるので、古い内容を返すことはない */
+function tecData_(tec) {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('tec.' + tec);
+  var key = 'tec.' + tec + '.' + (cache.get('v.' + tec) || '0');
+  var hit = cache.get(key);
   if (hit) return JSON.parse(hit);
-  var items = {};
+  var out = { items: {}, comment: null, name: '', last: 0, submitted: false };
   rows_(TAB.answers).forEach(function (r) {
     if (r.tec !== tec || !r.answer_id) return;
-    items[String(r.item_id)] = {      /* 同じ項目は、後の行が有効 */
-      o: String(r.option), r: clean_(r.reason_original), lang: r.lang,
-      en: clean_(r.reason_en), km: clean_(r.reason_km), st: r.translate_status
+    out.items[String(r.item_id)] = {      /* 同じ項目は、後の行が有効 */
+      o: String(r.option), r: clean_(r.reason_original), lang: r.lang, en: clean_(r.reason_en),
+      km: clean_(r.reason_km), ja: clean_(r.reason_ja), st: r.translate_status
     };
+    if (r.recorder_name) out.name = clean_(r.recorder_name);
+    out.last = Math.max(out.last, time_(r.timestamp));
   });
-  var comment = null;
   rows_(TAB.comments).forEach(function (r) {
     if (r.tec !== tec) return;
-    comment = { r: clean_(r.text_original), lang: r.lang, en: clean_(r.text_en), km: clean_(r.text_km), st: r.translate_status };
+    out.comment = { r: clean_(r.text_original), lang: r.lang, en: clean_(r.text_en),
+                    km: clean_(r.text_km), ja: clean_(r.text_ja), st: r.translate_status };
+    out.last = Math.max(out.last, time_(r.timestamp));
   });
-  var out = { ok: true, tec: tec, items: items, comment: comment };
-  try { cache.put('tec.' + tec, JSON.stringify(out), 3); } catch (e) { /* 大きすぎるときは覚えない */ }
+  out.submitted = isSubmitted_(tec);
+  try { cache.put(key, JSON.stringify(out), 20); } catch (e) { /* 大きすぎるときは覚えない */ }
   return out;
+}
+
+/* 参加者用。device を付けて呼ばれたら「入力画面を開いている端末」として数える */
+function tecNow_(p) {
+  if (!tecOk_(p.tec)) return { ok: false, error: 'unknown tec' };
+  var d = tecData_(p.tec);
+  function strip(x) { return x && { o: x.o, r: x.r, lang: x.lang, en: x.en, km: x.km, st: x.st }; }
+  var items = {};
+  Object.keys(d.items).forEach(function (k) { items[k] = strip(d.items[k]); });
+  return { ok: true, tec: p.tec, items: items, comment: strip(d.comment), submitted: d.submitted,
+           others: p.device ? beat_(p.tec, String(p.device).slice(0, 60)) : 0 };
+}
+
+/* 入力画面を開いている端末。15秒以内に知らせが来たものだけを数える */
+var ALIVE_MS = 15000;
+function alive_(tec) {
+  var m = JSON.parse(CacheService.getScriptCache().get('dev.' + tec) || '{}'), now = Date.now();
+  Object.keys(m).forEach(function (k) { if (now - m[k] > ALIVE_MS) delete m[k]; });
+  return m;
+}
+function beat_(tec, device) {
+  var m = alive_(tec), isNew = !m[device];
+  m[device] = Date.now();
+  CacheService.getScriptCache().put('dev.' + tec, JSON.stringify(m), 60);
+  if (isNew) noteDevice_(tec, device);
+  return Object.keys(m).length - 1;
+}
+/* 「入力中の端末」タブには、新しく開いたときだけ書く（毎回書くと遅くなるため） */
+function noteDevice_(tec, device) {
+  try {
+    withLock_(function () {
+      var sh = sheet_(TAB.devices), v = sh.getDataRange().getValues();
+      for (var i = 1; i < v.length; i++) {
+        if (v[i][0] === tec && String(v[i][1]) === device) { sh.getRange(i + 1, 3).setValue(new Date()); return; }
+      }
+      append_(TAB.devices, [tec, device, new Date()]);
+    });
+  } catch (e) { /* 記録できなくても、入力は止めない */ }
+}
+
+/* ---------- 確定 ---------- */
+
+function isSubmitted_(tec) {
+  return rows_(TAB.submits).some(function (r) { return r.tec === tec && r.submitted_at && !r.unlocked_at; });
+}
+function writeSubmit_(tec, submittedAt, unlockedAt) {
+  var sh = sheet_(TAB.submits), v = sh.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) {
+    if (v[i][0] !== tec) continue;
+    if (submittedAt) sh.getRange(i + 1, 2).setValue(submittedAt);
+    sh.getRange(i + 1, 3).setValue(unlockedAt || '');
+    return;
+  }
+  append_(TAB.submits, [tec, submittedAt || '', unlockedAt || '']);
+}
+
+/* まだの項目：選んでいない、または F で記述がない */
+function missing_(data) {
+  return rows_(TAB.items).map(function (r) { return String(r.item_id); }).filter(function (id) {
+    if (!id) return false;
+    var a = data.items[id];
+    return !a || !a.o || (a.o === 'F' && !a.r.trim());
+  });
+}
+
+function submit_(b) {
+  if (!tecOk_(b.tec)) return { ok: false, error: 'unknown tec' };
+  return withLock_(function () {
+    if (isSubmitted_(b.tec)) return { ok: true, submitted: true };
+    var m = missing_(tecData_(b.tec));
+    if (m.length) return { ok: true, submitted: false, missing: m };
+    writeSubmit_(b.tec, new Date(), '');
+    bump_(b.tec);
+    return { ok: true, submitted: true };
+  });
+}
+
+/* 確定の取り消し（Kinさんだけ） */
+function unlock_(b) {
+  if (role_(b) !== 'super') return deny_();
+  if (!tecOk_(b.tec)) return { ok: false, error: 'unknown tec' };
+  return withLock_(function () {
+    if (isSubmitted_(b.tec)) { writeSubmit_(b.tec, null, new Date()); bump_(b.tec); }
+    return { ok: true };
+  });
+}
+
+/* ---------- Kin画面・運営の閲覧画面 ---------- */
+
+/* super：名前＋合言葉（Kinさん）、view：運営用リンクの鍵、''：入れない。
+   名前は Kin。変えたいときだけ、スクリプト プロパティに ADMIN_NAME を足す */
+function role_(b) {
+  var p = PropertiesService.getScriptProperties();
+  var pass = p.getProperty('ADMIN_PASS'), key = p.getProperty('VIEW_KEY');
+  var name = (p.getProperty('ADMIN_NAME') || 'Kin').trim().toLowerCase();
+  if (pass && String(b.pass || '') === pass && String(b.name || '').trim().toLowerCase() === name) return 'super';
+  if (key && String(b.key || '') === key) return 'view';
+  return '';
+}
+function deny_() { Utilities.sleep(700); return { ok: false, error: 'denied' }; }
+
+/* 入ったときに1回だけ読む：3つの言葉の文 */
+function adminBoot_(b) {
+  var role = role_(b);
+  if (!role) return deny_();
+  var labels = {};
+  function row(r, en, ja, km) { return { en: String(r[en] || ''), ja: String(r[ja] || ''), km: String(r[km] || '') }; }
+  rows_(TAB.labels).forEach(function (r) { if (r.key) labels[r.key] = row(r, 'en', 'ja', 'km'); });
+  return {
+    ok: true, role: role, version: APP_VERSION, labels: labels,
+    items: rows_(TAB.items).filter(function (r) { return r.item_id !== ''; }).map(function (r) {
+      var o = row(r, 'text_en', 'text_ja', 'text_km'); o.id = String(r.item_id); return o;
+    })
+  };
+}
+
+/* 3秒ごとに読む：各TECの進み具合と内容 */
+function dash_(b) {
+  var role = role_(b);
+  if (!role) return deny_();
+  var c = check_();
+  return {
+    ok: true, role: role, testMode: c.testMode, unchecked: c.unchecked,
+    tecs: rows_(TAB.tec).filter(function (t) { return t.tec_id; }).map(function (t) {
+      var d = tecData_(t.tec_id), active = truthy_(t.active);
+      return {
+        id: t.tec_id, active: active, items: d.items, comment: d.comment, name: d.name, last: d.last,
+        missing: missing_(d), devices: Object.keys(alive_(t.tec_id)).length,
+        status: !active ? 'no_response' : d.submitted ? 'status_submitted'
+          : (Object.keys(d.items).length || (d.comment && d.comment.r)) ? 'status_in_progress' : 'status_not_started'
+      };
+    })
+  };
 }
 
 /* 回答を保存（いつも行を足す。前の行は消さない） */
@@ -180,6 +321,7 @@ function saveAnswer_(b) {
   if (!/^4\.[1-9]$/.test(item) || !/^[A-F]$/.test(option) || !b.id) return { ok: false, error: 'bad answer' };
   var reason = String(b.reason || '').slice(0, 5000);
   return withLock_(function () {
+    if (isSubmitted_(b.tec)) return { ok: true, locked: true };   /* 確定の後は変えられない */
     var last = null, dup = false;
     rows_(TAB.answers).forEach(function (r) {
       if (String(r.answer_id) === String(b.id)) dup = true;
@@ -193,7 +335,7 @@ function saveAnswer_(b) {
       : ['', '', '', '', 'pending'];
     append_(TAB.answers, [String(b.id), new Date(), b.tec, item, option, reason].concat(tr,
       [String(b.name || '').slice(0, 100), String(b.device || '').slice(0, 60)]));
-    CacheService.getScriptCache().remove('tec.' + b.tec);
+    bump_(b.tec);
     return { ok: true };
   });
 }
@@ -203,11 +345,12 @@ function saveComment_(b) {
   if (!tecOk_(b.tec)) return { ok: false, error: 'unknown tec' };
   var text = String(b.text || '').slice(0, 5000);
   return withLock_(function () {
+    if (isSubmitted_(b.tec)) return { ok: true, locked: true };   /* 確定の後は変えられない */
     var last = null;
     rows_(TAB.comments).forEach(function (r) { if (r.tec === b.tec) last = r; });
     if (clean_(last ? last.text_original : '') === text) return { ok: true };
     append_(TAB.comments, [new Date(), b.tec, text, '', '', '', '', text.trim() ? 'pending' : 'empty']);
-    CacheService.getScriptCache().remove('tec.' + b.tec);
+    bump_(b.tec);
     return { ok: true };
   });
 }
@@ -235,7 +378,7 @@ function translateLatest_(b) {
     if (!now || clean_(now.r[col]) !== text) return { ok: true, status: 'pending' };   /* その間に書き直された */
     sheet_(tab).getRange(now.row, isC ? 4 : 7, 1, 5)
       .setValues([[tr.lang, tr.en, tr.km, tr.ja, tr.status].map(safe_)]);
-    CacheService.getScriptCache().remove('tec.' + b.tec);
+    bump_(b.tec);
     return { ok: true, status: tr.status };
   });
 }
@@ -260,6 +403,14 @@ function testTranslate() {
 }
 
 /* ---------- 道具 ---------- */
+
+/* 内容が変わったことを全員に知らせる。先にスプシへ書き終えてから番号を変える */
+function bump_(tec) {
+  SpreadsheetApp.flush();
+  CacheService.getScriptCache().put('v.' + tec, Utilities.getUuid(), 21600);
+}
+
+function time_(v) { return v instanceof Date ? v.getTime() : 0; }
 
 function tecOk_(tec) {
   return rows_(TAB.tec).some(function (t) { return t.tec_id === tec && truthy_(t.active); });
