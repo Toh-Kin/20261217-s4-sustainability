@@ -22,7 +22,7 @@
   function post(action, body) {
     if (!CFG.gas) return Promise.reject(new Error(NO_URL));
     return call(CFG.gas, {
-      method: 'POST',
+      method: 'POST', keepalive: true,   /* 画面を閉じかけていても送り切る */
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({}, body || {}, { action: action }))
     });

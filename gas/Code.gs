@@ -6,7 +6,7 @@
      ADMIN_PASS / VIEW_KEY / TEST_MODE という名前で入れます（手順書を参照）。
    ===================================================================== */
 
-var APP_VERSION = 'v0.1（第0段階）';
+var APP_VERSION = 'v0.2（第1段階）';
 
 var TAB = {
   tec: 'TEC',
@@ -89,6 +89,7 @@ function doGet(e) {
     switch (p.action) {
       case 'boot':  return json_(boot_());
       case 'check': return json_(check_());
+      case 'tec':   return json_(tecNow_(p.tec));
       default:      return json_({ ok: true, version: APP_VERSION });
     }
   } catch (err) {
@@ -132,7 +133,159 @@ function check_() {
   };
 }
 
+function doPost(e) {
+  try {
+    var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    switch (b.action) {
+      case 'saveAnswer':  return json_(saveAnswer_(b));
+      case 'saveComment': return json_(saveComment_(b));
+      case 'translate':   return json_(translateLatest_(b));
+      default:            return json_({ ok: false, error: 'unknown action' });
+    }
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+/* ---------- 回答の読み書き ---------- */
+
+/* 1つのTECの、いまの回答と追加コメント（3秒だけ覚えておく） */
+function tecNow_(tec) {
+  if (!tecOk_(tec)) return { ok: false, error: 'unknown tec' };
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('tec.' + tec);
+  if (hit) return JSON.parse(hit);
+  var items = {};
+  rows_(TAB.answers).forEach(function (r) {
+    if (r.tec !== tec || !r.answer_id) return;
+    items[String(r.item_id)] = {      /* 同じ項目は、後の行が有効 */
+      o: String(r.option), r: clean_(r.reason_original), lang: r.lang,
+      en: clean_(r.reason_en), km: clean_(r.reason_km), st: r.translate_status
+    };
+  });
+  var comment = null;
+  rows_(TAB.comments).forEach(function (r) {
+    if (r.tec !== tec) return;
+    comment = { r: clean_(r.text_original), lang: r.lang, en: clean_(r.text_en), km: clean_(r.text_km), st: r.translate_status };
+  });
+  var out = { ok: true, tec: tec, items: items, comment: comment };
+  try { cache.put('tec.' + tec, JSON.stringify(out), 3); } catch (e) { /* 大きすぎるときは覚えない */ }
+  return out;
+}
+
+/* 回答を保存（いつも行を足す。前の行は消さない） */
+function saveAnswer_(b) {
+  if (!tecOk_(b.tec)) return { ok: false, error: 'unknown tec' };
+  var item = String(b.item || ''), option = String(b.option || '');
+  if (!/^4\.[1-9]$/.test(item) || !/^[A-F]$/.test(option) || !b.id) return { ok: false, error: 'bad answer' };
+  var reason = String(b.reason || '').slice(0, 5000);
+  return withLock_(function () {
+    var last = null, dup = false;
+    rows_(TAB.answers).forEach(function (r) {
+      if (String(r.answer_id) === String(b.id)) dup = true;
+      if (r.tec === b.tec && String(r.item_id) === item) last = r;
+    });
+    if (dup) return { ok: true };      /* 電波が戻ったときの再送は、1回だけ数える */
+    /* 理由が変わっていなければ、前の翻訳をそのまま使う */
+    var same = last && clean_(last.reason_original) === reason;
+    var tr = !reason.trim() ? ['', '', '', '', 'empty']
+      : same ? [last.lang, clean_(last.reason_en), clean_(last.reason_km), clean_(last.reason_ja), last.translate_status]
+      : ['', '', '', '', 'pending'];
+    append_(TAB.answers, [String(b.id), new Date(), b.tec, item, option, reason].concat(tr,
+      [String(b.name || '').slice(0, 100), String(b.device || '').slice(0, 60)]));
+    CacheService.getScriptCache().remove('tec.' + b.tec);
+    return { ok: true };
+  });
+}
+
+/* 追加コメントを保存（TECに1つ。同じ文なら行を足さない） */
+function saveComment_(b) {
+  if (!tecOk_(b.tec)) return { ok: false, error: 'unknown tec' };
+  var text = String(b.text || '').slice(0, 5000);
+  return withLock_(function () {
+    var last = null;
+    rows_(TAB.comments).forEach(function (r) { if (r.tec === b.tec) last = r; });
+    if (clean_(last ? last.text_original : '') === text) return { ok: true };
+    append_(TAB.comments, [new Date(), b.tec, text, '', '', '', '', text.trim() ? 'pending' : 'empty']);
+    CacheService.getScriptCache().remove('tec.' + b.tec);
+    return { ok: true };
+  });
+}
+
+/* いちばん新しい理由（item が 'comment' なら追加コメント）を翻訳して、同じ行に書き足す */
+function translateLatest_(b) {
+  if (!tecOk_(b.tec)) return { ok: false, error: 'unknown tec' };
+  var isC = b.item === 'comment';
+  var tab = isC ? TAB.comments : TAB.answers;
+  var col = isC ? 'text_original' : 'reason_original';
+  function latest() {
+    var found = null;
+    rows_(tab).forEach(function (r, i) {
+      if (r.tec === b.tec && (isC || String(r.item_id) === String(b.item))) found = { row: i + 2, r: r };
+    });
+    return found;
+  }
+  var t = latest();
+  if (!t) return { ok: true, status: 'none' };
+  if (t.r.translate_status === 'ok' || t.r.translate_status === 'empty') return { ok: true, status: t.r.translate_status };
+  var text = clean_(t.r[col]);
+  var tr = translate_(text);           /* 時間がかかるので、順番待ちの外で行う */
+  return withLock_(function () {
+    var now = latest();
+    if (!now || clean_(now.r[col]) !== text) return { ok: true, status: 'pending' };   /* その間に書き直された */
+    sheet_(tab).getRange(now.row, isC ? 4 : 7, 1, 5)
+      .setValues([[tr.lang, tr.en, tr.km, tr.ja, tr.status].map(safe_)]);
+    CacheService.getScriptCache().remove('tec.' + b.tec);
+    return { ok: true, status: tr.status };
+  });
+}
+
+/* 英語⇄クメール語、それに日本語（Kinさん用）。失敗しても原文は残る */
+function translate_(text) {
+  var r = { lang: 'en', en: '', km: '', ja: '', status: 'ok' };
+  if (/[\u1780-\u17FF]/.test(text)) r.lang = 'km';
+  else if (/[\u3040-\u30FF\u4E00-\u9FFF]/.test(text)) r.lang = 'ja';
+  var ng = 0;
+  ['en', 'km', 'ja'].forEach(function (to) {
+    if (to === r.lang) { r[to] = text; return; }
+    try { r[to] = LanguageApp.translate(text, r.lang, to); } catch (e) { ng++; }
+  });
+  if (ng) r.status = ng === 2 ? 'failed' : 'partial';
+  return r;
+}
+
+/* Apps Script の画面で実行して、翻訳が使えるか確かめる用 */
+function testTranslate() {
+  Logger.log(JSON.stringify(translate_('We need to adjust the schedule for making videos.')));
+}
+
 /* ---------- 道具 ---------- */
+
+function tecOk_(tec) {
+  return rows_(TAB.tec).some(function (t) { return t.tec_id === tec && truthy_(t.active); });
+}
+
+/* 同時に書いても上書きし合わないよう、順番待ちをする */
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try { var out = fn(); SpreadsheetApp.flush(); return out; }
+  finally { lock.releaseLock(); }
+}
+
+/* いちばん下に1行足す。文字は文字のまま入れる（日付や数に変えさせない） */
+function append_(tab, row) {
+  var sh = sheet_(tab);
+  var at = sh.getLastRow() + 1;
+  if (at > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
+  var range = sh.getRange(at, 1, 1, row.length);
+  range.setNumberFormats([row.map(function (v) { return v instanceof Date ? 'yyyy-mm-dd hh:mm:ss' : '@'; })]);
+  range.setValues([row.map(safe_)]);
+}
+
+/* 「=」「+」「-」で始まる文が計算式にならないよう、見えない文字を先頭に付ける。読むときに外す */
+function safe_(v) { return typeof v === 'string' && /^[=+\-]/.test(v) ? '\u200B' + v : v; }
+function clean_(v) { return String(v == null ? '' : v).replace(/^\u200B/, ''); }
 
 /* 文のタブを読む。showUnchecked が false なら、未チェックのクメール語は空にする */
 function texts_(tab, idCol, enCol, kmCol, showUnchecked) {

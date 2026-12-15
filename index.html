@@ -8,56 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Khmer:wght@400;600;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=0.2">
 </head>
 <body>
-<div class="wrap">
-  <h1>S-TEC Sustainability Assessment</h1>
-  <div class="muted">第0段階：接続テスト（まだ空のアプリです）</div>
-
-  <div id="out" class="panel">確認しています…</div>
-  <button class="btn" id="again">もう一度たしかめる</button>
-
-  <div class="panel">
-    <div class="muted" style="margin-bottom:8px">TECの色の見え方</div>
-    <div class="tecs"><div class="tec PTEC">PTEC</div><div class="tec BTEC">BTEC</div><div class="tec KCTEC">KCTEC</div></div>
-  </div>
-  <div id="preview"></div>
-</div>
-
-<script src="config.js"></script>
-<script src="common.js"></script>
-<script>
-var esc = S4.esc;
-function line(ok, text) { return '<div>' + (ok ? '✓ ' : '✗ ') + esc(text) + '</div>'; }
-
-/* クメール語（あれば）を大きく、英語を小さく */
-function two(o) { return (o.km ? '<div class="km">' + esc(o.km) + '</div>' : '') + '<div class="en">' + esc(o.en) + '</div>'; }
-
-function run() {
-  var out = document.getElementById('out'), pv = document.getElementById('preview');
-  out.textContent = '確認しています…'; pv.innerHTML = '';
-  Promise.all([S4.get('check'), S4.get('boot')]).then(function (r) {
-    var c = r[0], b = r[1];
-    if (c.error || !b.ok) throw new Error(c.error || b.error);
-    out.innerHTML =
-      line(true, 'Apps Script につながりました（' + c.version + '）') +
-      line(!c.missingTabs.length, c.missingTabs.length ? 'スプシに足りないタブ: ' + c.missingTabs.join('、') : 'スプシのタブはそろっています') +
-      line(c.adminPassIsSet, '合言葉（ADMIN_PASS）' + (c.adminPassIsSet ? 'が入っています' : 'がまだ入っていません')) +
-      line(c.viewKeyIsSet, '運営用の鍵（VIEW_KEY）' + (c.viewKeyIsSet ? 'が入っています' : 'がまだ入っていません')) +
-      line(b.items.length === 9 && b.options.length === 6, '評価項目 ' + b.items.length + '件、選択肢 ' + b.options.length + '件を読み込みました') +
-      '<div class="muted">テストモード: ' + (c.testMode ? 'オン' : 'オフ') + '　／　クメール語が未チェックの文: ' + c.unchecked + '件</div>';
-    pv.innerHTML = '<div class="panel">' + two({ km: b.items[0].km, en: b.items[0].id + '  ' + b.items[0].en }) +
-      b.options.map(function (o) {
-        return '<div class="opt"><div class="code ' + esc(o.code) + '">' + esc(o.code) + '</div><div>' + two(o) + '</div></div>';
-      }).join('') + '</div>';
-  }).catch(function (e) {
-    out.innerHTML = line(false, 'まだつながりません: ' + e.message) +
-      '<div class="muted">config.js の URL と、Apps Script の公開設定（アクセスできるユーザー：全員）を確かめてください。</div>';
-  });
-}
-document.getElementById('again').onclick = run;
-run();
-</script>
+<main id="app" class="wrap"><div class="panel">Loading…</div></main>
+<script src="config.js?v=0.2"></script>
+<script src="common.js?v=0.2"></script>
+<script src="app.js?v=0.2"></script>
 </body>
 </html>
