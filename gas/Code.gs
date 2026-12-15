@@ -6,7 +6,7 @@
      ADMIN_PASS / VIEW_KEY / TEST_MODE という名前で入れます（手順書を参照）。
    ===================================================================== */
 
-var APP_VERSION = 'v0.4（第3段階）';
+var APP_VERSION = 'v0.5（第4段階）';
 
 var TAB = {
   tec: 'TEC',
@@ -79,6 +79,28 @@ function setup2_forms() {
     out.appendRow([t.tec_id, new Date(), form.getPublishedUrl(), form.getEditUrl()]);
     Logger.log(t.tec_id + ': ' + form.getPublishedUrl());
   });
+}
+
+/* 本番の前に：練習のデータを片づける。
+   回答と追加コメントは、消す前に「控え_…」という隠しタブに写す（まちがえて実行しても戻せる）。 */
+function setup3_clearPractice() {
+  withLock_(function () {
+    var ss = SpreadsheetApp.getActive();
+    var stamp = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'MMdd_HHmmss');
+    [TAB.answers, TAB.comments].forEach(function (name) {
+      if (sheet_(name).getLastRow() > 1) sheet_(name).copyTo(ss).setName('控え_' + name + '_' + stamp).hideSheet();
+    });
+    SpreadsheetApp.flush();
+    [TAB.answers, TAB.comments, TAB.devices].forEach(function (name) {
+      var sh = sheet_(name), last = sh.getLastRow();
+      if (last > 1) sh.getRange(2, 1, last - 1, sh.getLastColumn()).clearContent();
+    });
+    var sub = sheet_(TAB.submits);
+    if (sub.getLastRow() > 1) sub.getRange(2, 2, sub.getLastRow() - 1, 2).clearContent();
+    sheet_(TAB.state).getRange(2, 1, 1, 2).setValues([[false, '']]);
+  });
+  rows_(TAB.tec).forEach(function (t) { if (t.tec_id) bump_(t.tec_id); });
+  Logger.log('練習のデータを片づけました。公開も取り消しました。控えは、隠しタブ「控え_…」にあります。');
 }
 
 /* ---------- 入口（ブラウザから呼ばれる） ---------- */

@@ -46,7 +46,7 @@
   function start() {
     S4.post('adminBoot', auth).then(function (j) {
       if (!j.ok) {
-        if (j.error !== 'denied') throw new Error(j.error);
+        if (j.error !== 'denied') throw new Error(j.error === 'unknown action' ? 'Apps Script が古い版のままです。手順書の7を見てください' : j.error);
         session(null);
         if (key) { app.innerHTML = '<div class="panel">This link is not valid. Please ask Kin for the new link.</div>'; return; }
         auth = null; return login('名前か合言葉がちがいます。');
@@ -119,7 +119,8 @@
   function warn() {
     var w = document.getElementById('warn'); if (!w) return;
     var h = failed ? '⚠ ' + t('retrying')
-      : D && D.unchecked && A.role === 'super' ? '⚠ ' + t('unchecked_warn') + ': ' + D.unchecked + '　TEST_MODE: ' + (D.testMode ? 'ON' : 'OFF') : '';
+      : A.role === 'super' && A.version !== S4.cfg.gasVersion ? '⚠ Apps Script の版がちがいます（いま ' + esc(A.version) + '、必要 ' + esc(S4.cfg.gasVersion) + '）'
+      : D && (D.unchecked || D.testMode) && A.role === 'super' ? '⚠ ' + t('unchecked_warn') + ': ' + D.unchecked + '　TEST_MODE: ' + (D.testMode ? 'ON' : 'OFF') : '';
     w.hidden = !h; put(w, h);
   }
   function put(el, h) { if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } }
