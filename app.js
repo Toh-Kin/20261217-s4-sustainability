@@ -24,6 +24,7 @@
   /* ---------- 入口 ---------- */
   function entrance() {
     stopEntry();
+    app.classList.remove('wide');
     var tec = me.tec || '';
     app.innerHTML = head('') +
       '<section class="panel">' + two(L('choose_tec')) + '<div class="tecs big" role="radiogroup">' +
@@ -71,8 +72,42 @@
     return '<header class="top"><div class="row">' +
       (tec ? '<button class="btn small" data-home>← ' + esc(L('back').en) + '</button><span class="tec tag ' + esc(tec) + '">' + esc(tec) + '</span>' : '<b>' + esc(L('app_title').en) + '</b>') +
       (status ? '<span id="net" class="net" role="status"></span>' : '') + '</div>' +
+      (tec ? '<div id="prog-top" class="prog-top"></div>' : '') +
       (status ? '<div id="others" class="strip" role="status" hidden></div>' : '') + '</header>' +
       (boot.testMode ? '<div class="test">TEST MODE（クメール語は機械翻訳を含みます）</div>' : '');
+  }
+
+  /* 回答の進み具合：PCでは横の一覧、スマホでは上の細い帯。
+     数え方は確定の条件と同じ（Fは記述も書いて1問）。点数ではない */
+  function sheet(body) {
+    app.classList.add('wide');
+    return '<div class="sheet"><aside class="side"><nav id="prog" class="panel"></nav></aside><div class="body">' + body + '</div></div>';
+  }
+  function isDone(a) { return !!(a && a.o && (a.o !== 'F' || (a.r || '').trim())); }
+  function progress(items) {
+    var n = boot.items.length, c = boot.items.filter(function (i) { return isDone(items[i.id]); }).length;
+    var count = '<span class="count"><b>' + c + '</b> / ' + n + '</span>';
+    set('prog-top', '<span>' + line1(L('progress_items')) + '</span>' + count + '<span class="bars" aria-hidden="true">' +
+      boot.items.map(function (i) { return '<i' + (isDone(items[i.id]) ? ' class="on"' : '') + '></i>'; }).join('') + '</span>');
+    set('prog', '<div class="cap">' + line1(L('progress_items')) + '</div><div class="count big">' + count + '</div>' +
+      boot.items.map(function (i) {
+        var a = items[i.id], ok = isDone(a);
+        return '<button class="goto' + (ok ? ' ok' : '') + '" data-go="' + esc(i.id) + '"><span class="mini">' + (ok ? '✓' : '') + '</span>' +
+          '<b>' + esc(i.id) + '</b><span class="short">' + esc(i.en) + '</span>' + (a && a.o ? '<b class="pickd">' + esc(a.o) + '</b>' : '') + '</button>';
+      }).join(''));
+    fitTop();
+  }
+  /* 上の帯の高さに合わせて、横の一覧と移動先の位置を決める */
+  function fitTop() {
+    var h = app.querySelector('.top');
+    if (h) document.documentElement.style.setProperty('--top', (h.offsetHeight + 12) + 'px');
+  }
+  window.addEventListener('resize', fitTop);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTop);
+  function goTo(e) {
+    var go = e.target.closest('[data-go]');
+    if (go) document.getElementById('i-' + go.dataset.go).scrollIntoView({ behavior: 'smooth' });
+    return !!go;
   }
 
   function intro() {
@@ -89,18 +124,19 @@
   /* ---------- 閲覧 ---------- */
   function viewer() {
     stopEntry();
-    app.innerHTML = head(me.tec) +
+    app.innerHTML = head(me.tec) + sheet(
       '<div class="note">' + line1(L('view_only_note')) + '</div>' + intro() +
-      '<section class="panel">' + boot.options.map(function (o) {
+      '<section class="panel opts">' + boot.options.map(function (o) {
         return '<div class="opt"><span class="code ' + o.code + '">' + o.code + '</span><div>' + two(o) + '</div></div>';
       }).join('') + '</section>' +
       '<div class="sec">' + two(L('section_title')) + '</div>' +
       '<div id="v-state" class="note" role="status">' + line1(L('loading')) + '</div>' +
       boot.items.map(function (it) {
-        return '<section class="panel item ' + esc(me.tec) + '">' + itemTitle(it) + '<div class="now" id="n-' + it.id + '"></div></section>';
+        return '<section class="panel item ' + esc(me.tec) + '" id="i-' + it.id + '">' + itemTitle(it) + '<div class="now" id="n-' + it.id + '"></div></section>';
       }).join('') +
-      '<section class="panel">' + two(L('comment_title')) + '<div class="para">' + two(L('comment_prompt')) + '</div></section>';
-    app.onclick = homeClick;
+      '<section class="panel">' + two(L('comment_title')) + '<div class="para">' + two(L('comment_prompt')) + '</div></section>');
+    app.onclick = function (e) { if (!goTo(e)) homeClick(e); };
+    progress({});
     window.scrollTo(0, 0);
 
     /* 自分のTECの「いまの選択」を、3秒ごとに読む */
@@ -114,6 +150,7 @@
         if (!j.ok) throw new Error(j.error);
         var any = Object.keys(j.items).length;
         set('v-state', line1(L(j.submitted ? 'status_submitted' : any ? 'status_in_progress' : 'status_not_started')));
+        progress(j.items);
         boot.items.forEach(function (it) {
           var a = j.items[it.id], o = a && boot.options.filter(function (x) { return x.code === a.o; })[0];
           set('n-' + it.id, '<div class="cap">' + line1(L('current_choice')) + '</div>' + (o
@@ -153,11 +190,11 @@
     d = store.get('data.' + me.tec, null) || { items: {}, comment: { r: '' } };
     typedAt = {}; savedAt = {}; seen = {}; wantSubmit = false; trTries = {}; pollAt = 0; retryAt = 0; online = navigator.onLine !== false;
 
-    app.innerHTML = head(me.tec, true) + '<div id="lock-top" class="strip" hidden></div>' + intro() +
+    app.innerHTML = head(me.tec, true) + sheet('<div id="lock-top" class="strip" hidden></div>' + intro() +
       '<div class="sec">' + two(L('section_title')) + '</div>' +
       boot.items.map(function (it) {
         return '<section class="panel item ' + esc(me.tec) + '" id="i-' + it.id + '">' + itemTitle(it) +
-          '<div role="radiogroup" aria-label="' + esc(it.id) + '">' + boot.options.map(function (o) {
+          '<div class="choices" role="radiogroup" aria-label="' + esc(it.id) + '">' + boot.options.map(function (o) {
             return '<button class="choice" role="radio" data-item="' + it.id + '" data-code="' + o.code + '">' +
               '<span class="code ' + o.code + '">' + o.code + '</span><span>' + two(o) + '</span></button>';
           }).join('') + '</div>' +
@@ -169,7 +206,7 @@
       '<div class="para"><label for="r-comment">' + two(L('comment_prompt')) + '</label></div>' +
       '<textarea id="r-comment" data-key="comment" rows="5" maxlength="5000"></textarea>' +
       '<div class="tr" id="t-comment"></div></section>' +
-      '<section class="panel" id="finish"></section>';
+      '<section class="panel" id="finish"></section>');
 
     keys().forEach(function (k) { box(k).value = entry(k).r; if (k !== 'comment') paint(k); });
     net();
@@ -178,8 +215,7 @@
 
     app.onclick = function (e) {
       if (e.target.closest('[data-home]')) return homeClick(e);
-      var go = e.target.closest('[data-go]');
-      if (go) return document.getElementById('i-' + go.dataset.go).scrollIntoView({ behavior: 'smooth' });
+      if (goTo(e)) return;
       if (e.target.closest('[data-submit]')) {
         if (missing().length || !confirm(plain(L('submit_confirm')))) return;
         wantSubmit = true;                 /* まだ送っていない分を送り切ってから確定する */
@@ -243,12 +279,11 @@
   }
 
   function missing() {
-    return boot.items.map(function (i) { return i.id; }).filter(function (k) {
-      var en = entry(k); return !en.o || (en.o === 'F' && !en.r.trim());
-    });
+    return boot.items.map(function (i) { return i.id; }).filter(function (k) { return !isDone(entry(k)); });
   }
 
   function finish() {
+    progress(d.items);
     if (d.locked) return set('finish', '<div class="done"><span>✓</span><div>' + two(L('submitted_msg')) + '</div></div>');
     var m = missing();
     set('finish',
@@ -363,6 +398,7 @@
     var w = document.getElementById('others');
     w.hidden = !(j.others > 0) || !!d.locked;
     set('others', '⚠ ' + line1(L('other_device')));
+    fitTop();
     keys().forEach(function (k) {
       var s = (k === 'comment' ? j.comment : j.items[k]) || { o: '', r: '', en: '', km: '' };
       var en = entry(k), b = box(k);
