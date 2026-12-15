@@ -85,6 +85,13 @@ input, textarea { display: block; width: 100%; margin-top: 6px; background: #232
 textarea { resize: vertical; font-family: "Noto Sans Khmer", "Inter", sans-serif; }
 .tr { font-size: 15px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+/* 説明文の折りたたみ */
+.intro summary { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.intro summary::-webkit-details-marker { display: none; }
+.intro summary::after { content: "▼"; margin-left: auto; color: var(--chalk-dim); }
+.intro[open] summary::after { content: "▲"; }
+.intro summary .km { font-size: 17px; }
+.hint .km { font-size: 15px; font-weight: 400; color: var(--chalk-dim); } .hint .en { font-size: 13px; }
 /* 入口：選んだTECは、太い枠と ✓ で示す */
 button.tec { border: 4px solid transparent; position: relative; padding: 12px 4px; }
 button.tec.on { border-color: var(--board-2); outline: 3px solid var(--chalk); }

@@ -70,8 +70,8 @@ function setup2_forms() {
         .setChoiceValues(options.map(function (o) { return o.id + '. ' + both_(o).replace(/\n/g, ' / '); }))
         .setRequired(true);
       form.addParagraphTextItem()
-        .setTitle(it.id + '  Reason')
-        .setHelpText('Optional for A-E. If you chose F, please specify.');
+        .setTitle(it.id + '  Discussion notes and reasons')
+        .setHelpText('Short notes are fine. If you chose F, please specify.');
     });
     form.addParagraphTextItem().setTitle(both_(L.comment_title)).setHelpText(both_(L.comment_prompt));
     form.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());

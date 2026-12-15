@@ -75,9 +75,10 @@
   }
 
   function intro() {
-    return '<section class="panel intro">' + two(L('app_title')) +
+    /* いつも閉じた形で始まり、見たい人だけが開く */
+    return '<details class="panel intro"><summary><div>' + two(L('intro_open')) + '</div></summary>' +
       ['intro_main', 'intro_note', 'intro_setup'].map(function (k) { return '<div class="para">' + two(L(k)) + '</div>'; }).join('') +
-      '</section>';
+      '</details>';
   }
 
   function itemTitle(it) {
@@ -199,7 +200,7 @@
     sec.querySelector('.reason').hidden = !en.o;
     var f = en.o === 'F';
     sec.querySelector('.reason label').innerHTML = f ? line1(L('please_specify')) + ' <b>*</b>'
-      : line1(L('reason_label')) + ' <span class="en">(' + esc(L('optional').en) + ')</span>';
+      : two(L('reason_label')) + '<div class="hint">' + line1(L('reason_hint')) + '</div>';
   }
 
   function missing() {
