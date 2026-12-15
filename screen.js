@@ -3,6 +3,7 @@
 (function () {
   var esc = S4.esc;
   var app = document.getElementById('app'), net = document.getElementById('net');
+  var W = 1;                 /* いまのワーク */
   var B = null, last = '', busy = false;
 
   function L(k) { return (B && B.labels[k]) || { en: k, km: '' }; }
@@ -11,7 +12,7 @@
   function tec(x) { return '<div class="tec ' + esc(x.id) + '">' + esc(x.id) + '</div>'; }
   function opt(c) { return B.options.filter(function (o) { return o.code === c; })[0] || { en: '', km: '' }; }
 
-  function head() { return '<header><div>' + two(L('app_title')) + '</div><div style="text-align:right">' + two(L('section_title')) + '</div></header>'; }
+  function head() { return '<header><div>' + two(L('app_title')) + '</div><div style="text-align:right">' + two(L(W === 2 ? 'work2' : 'work1')) + '</div></header>'; }
 
   /* 公開の前：確定済み・入力中・未着手だけ */
   function waiting(d) {
@@ -54,9 +55,31 @@
     }).join('') + '</div>';
   }
 
+  /* ワーク2：アクション。クメール語と英語を並べる */
+  function lines(x) {
+    var h = ['km', 'en'].filter(function (l) { return x[l]; }).map(function (l) { return '<div class="' + l + '">' + esc(x[l]) + '</div>'; }).join('');
+    return h || (x.r ? '<div class="en">' + esc(x.r) + '</div>' : '');
+  }
+  function acts(x, wide) {
+    return '<div class="card acts' + (wide ? ' wide' : '') + '">' + tec(x) + (x.actions
+      ? '<div class="in">' + Object.keys(x.actions).sort().map(function (k, i) {
+        var a = x.actions[k];
+        function f(label, html) { return html ? '<div><span class="tag">' + esc(L(label).en) + '</span>' + html + '</div>' : ''; }
+        return '<div class="act"><span class="num">' + (i + 1) + '</span><div class="b"><div class="what">' + (lines(a.w) || '–') + '</div><div class="meta">' +
+          f('act_who', lines(a.p)) + f('act_when', lines(a.t)) + f('act_items', a.i.length ? '<div class="en">' + esc(a.i.join(', ')) + '</div>' : '') + '</div></div></div>';
+      }).join('') + '</div>'
+      : '<div class="big">' + two(L(x.status)) + '</div>') + '</div>';
+  }
+  function plan(d) {
+    var one = d.tecs.filter(function (x) { return x.id === d.focus; })[0];
+    return '<div class="title"><div>' + two(L('work2')) + '</div></div>' +
+      (one ? acts(one, true) : '<div class="three">' + d.tecs.map(function (x) { return acts(x); }).join('') + '</div>');
+  }
+
   function draw(d) {
+    W = d.work === 2 ? 2 : 1;
     var it = d.revealed && B.items.filter(function (i) { return i.id === d.focus; })[0];
-    var h = !d.revealed ? waiting(d) : it ? focus(d, it) : table(d);
+    var h = !d.revealed ? waiting(d) : W === 2 ? plan(d) : it ? focus(d, it) : table(d);
     if (h === last) return;
     last = h; app.innerHTML = h; window.scrollTo(0, 0); fit();
   }

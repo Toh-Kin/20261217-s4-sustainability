@@ -63,6 +63,13 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 .big { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3em 1em; }
 .big .km { font-size: 1.6em; } .big .en { font-size: 1.3em; }
 
+/* ワーク2 */
+.act { display: flex; gap: .7em; padding: .6em 0; border-bottom: 1px solid var(--line); } .act:last-child { border: 0; }
+.act .num { font-size: 1.5em; font-weight: 700; line-height: 1.3; } .act .b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.act .what .km { font-size: 1.15em; } .act .what .en { font-size: 1.05em; color: var(--chalk); }
+.act .meta { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin-top: .3em; } .act .meta .km { font-weight: 400; font-size: .9em; } .act .meta .en { font-size: .9em; }
+.wide .act .b { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5em; } .wide .act .meta { margin: 0; }
+
 #net { position: fixed; right: 12px; bottom: 10px; font-size: 14px; background: var(--board); border: 1px solid var(--chalk); border-radius: 8px; padding: 4px 10px; }
 [hidden] { display: none !important; }
 </style>
@@ -70,8 +77,8 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 <body>
 <main id="app"><div>Loading…</div></main>
 <div id="net" role="status" hidden></div>
-<script src="config.js?v=0.8"></script>
-<script src="common.js?v=0.8"></script>
-<script src="screen.js?v=0.8"></script>
+<script src="config.js?v=0.9"></script>
+<script src="common.js?v=0.9"></script>
+<script src="screen.js?v=0.9"></script>
 </body>
 </html>

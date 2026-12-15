@@ -83,11 +83,16 @@
       if (on && !confirm(plain('reveal_confirm') + (rest.length ? '\n\n' + plain('not_submitted') + ': ' + rest.join(', ') : ''))) return;
       return state(b, on ? { revealed: true, focus: '' } : { revealed: false });
     }
+    if (b.dataset.work) {
+      var late = b.dataset.work !== '2' ? [] : D.tecs.filter(function (x) { return x.active && x.status !== 'status_submitted'; }).map(function (x) { return x.id; });
+      if (!confirm(plain('switch_confirm') + (late.length ? '\n\n' + plain('not_submitted') + ': ' + late.join(', ') : ''))) return;
+      return state(b, { work: Number(b.dataset.work) });
+    }
     if ('focus' in b.dataset) return state(b, { focus: b.dataset.focus });
     if (b.dataset.unlock) {
       if (!confirm(b.dataset.unlock + '\n\n' + plain('unlock_confirm'))) return;
       b.disabled = true;
-      post('unlock', { tec: b.dataset.unlock }).then(function (j) { if (!j.ok) throw new Error(j.error); tick(true); })
+      post('unlock', { tec: b.dataset.unlock, work: D.state.work }).then(function (j) { if (!j.ok) throw new Error(j.error); tick(true); })
         .catch(function () { b.disabled = false; failed = true; warn(); });
     }
   });
@@ -97,18 +102,22 @@
     app.querySelectorAll('#ctl button').forEach(function (x) { x.disabled = true; });
     post('setState', patch).then(function (j) {
       if (!j.ok) throw new Error(j.error);
-      stateAt = Date.now(); D.state = j.state; failed = false; draw(true);
+      var turned = D.state.work !== j.state.work;
+      stateAt = Date.now(); D.state = j.state; failed = false;
+      if (turned) tick(true); else draw(true);      /* ワークが変わったら、進み具合も読み直す */
     }).catch(function () { failed = true; draw(true); });
   }
 
   function control() {
     var s = D.state, sup = A.role === 'super';
-    var h = '<div class="ctlrow"><span class="state">' + (s.revealed ? '● ' + t('revealed_on') : '○ ' + t('revealed_off')) + '</span>' +
+    var h = '<div class="ctlrow workrow"><span class="state">' + t('work' + s.work) + '</span>' +
+      (sup ? '<button class="btn" data-work="' + (s.work === 2 ? 1 : 2) + '">' + t(s.work === 2 ? 'back_work1' : 'start_work2') + '</button>' : '') + '</div>' +
+      '<div class="ctlrow"><span class="state">' + (s.revealed ? '● ' + t('revealed_on') : '○ ' + t('revealed_off')) + '</span>' +
       (sup ? '<button class="btn' + (s.revealed ? '' : ' main') + '" data-reveal="' + (s.revealed ? 0 : 1) + '">' + t(s.revealed ? 'unreveal' : 'reveal') + '</button>' : '') +
       '<a class="btn" href="screen.html" target="_blank" rel="noopener">' + t('open_screen') + ' ↗</a></div>';
     if (s.revealed) {
       h += '<div class="cap">' + t('focus_title') + '</div><div class="chips">' +
-        [''].concat(A.items.map(function (i) { return i.id; })).map(function (id) {
+        [''].concat((s.work === 2 ? D.tecs : A.items).map(function (i) { return i.id; })).map(function (id) {
           return '<button class="btn small' + (s.focus === id ? ' main' : '') + '" aria-pressed="' + (s.focus === id) + '" data-focus="' + id + '"' +
             (sup ? '' : ' disabled') + '>' + (id || t('whole_table')) + '</button>';
         }).join('') + '</div>';
@@ -142,17 +151,19 @@
     return h;
   }
 
+  function written(x) { return Object.keys(x.actions).filter(function (k) { return x.actions[k].w.r.trim(); }).length; }
+
   function draw(force) {
     var c = document.getElementById('ctl'); c.hidden = false;
     if (force) c.dataset.h = '';
     put(c, control());
-    var n = A.items.length;
+    var n = A.items.length, two = D.state.work === 2;
     var h = '<div class="cols">' + D.tecs.map(function (x) {
       return '<section class="panel item ' + esc(x.id) + '"><div class="tec ' + esc(x.id) + '">' + esc(x.id) + '</div>' +
         '<div class="state">' + t(x.status) + '</div>' +
         (!x.active ? '' :
-          '<dl><dt>' + t('progress_items') + '</dt><dd>' + (n - x.missing.length) + ' / ' + n + '</dd>' +
-          (x.missing.length ? '<dt>' + t('missing_items') + '</dt><dd>' + x.missing.map(esc).join(', ') + '</dd>' : '') +
+          '<dl>' + (two ? '<dt>' + t('act_count') + '</dt><dd>' + written(x) + '</dd>' : '<dt>' + t('progress_items') + '</dt><dd>' + (n - x.missing.length) + ' / ' + n + '</dd>') +
+          (x.missing.length && !two ? '<dt>' + t('missing_items') + '</dt><dd>' + x.missing.map(esc).join(', ') + '</dd>' : '') +
           '<dt>' + t('recorder') + '</dt><dd>' + esc(x.name || '–') + '</dd>' +
           '<dt>' + t('entering_now') + '</dt><dd>' + x.devices + '</dd>' +
           '<dt>' + t('last_saved') + '</dt><dd>' + clock(x.last) + '</dd></dl>' +
@@ -166,13 +177,23 @@
         return '<div class="cell ' + esc(x.id) + '"><span class="who">' + esc(x.id) + '</span>' + cell(x) + '</div>';
       }).join('') + '</div></section>';
     }
+    if (two) {
+      h += row(t('work2'), function (x) {
+        var ks = Object.keys(x.actions).sort();
+        return ks.map(function (k, i) {
+          var a = x.actions[k];
+          function f(label, html) { return html ? '<div class="cap">' + t(label) + '</div>' + html : ''; }
+          return '<div class="actn"><b>' + (i + 1) + '.</b> ' + (text(a.w) || '–') + f('act_who', text(a.p)) + f('act_when', text(a.t)) + f('act_items', esc(a.i.join(', '))) + '</div>';
+        }).join('') || '<span class="muted">–</span>';
+      });
+      h += '<div class="sec work">' + t('work1') + '</div>';
+    }
     h += A.items.map(function (it) {
       return row('<span class="num">' + esc(it.id) + '</span> ' + say(it), function (x) {
         var a = x.items[it.id];
         return a ? '<span class="code ' + esc(a.o) + '">' + esc(a.o) + '</span>' + text(a) : '<span class="muted">–</span>';
       });
     }).join('');
-    h += row(t('comment_title'), function (x) { return text(x.comment) || '<span class="muted">–</span>'; });
     put(document.getElementById('body'), h);
     warn();
   }
@@ -189,7 +210,7 @@
       }
       failed = false;
       /* 操作と行きちがいで届いた少し古い状態には戻さない */
-      if (D && Date.now() - stateAt < 4000) j.state = D.state;
+      if (D && Date.now() - stateAt < 4000 && j.state.work === D.state.work) j.state = D.state;
       D = j; draw(); finishTranslations();
     }).catch(function () { busy = false; failed = true; warn(); });
   }
@@ -199,7 +220,7 @@
     if (A.role !== 'super') return;
     D.tecs.some(function (x) {
       var left = Object.keys(x.items).filter(function (k) { return bad(x.items[k]); });
-      if (bad(x.comment)) left.push('comment');
+      Object.keys(x.actions).forEach(function (k) { if (x.actions[k].st !== 'ok' && x.actions[k].st !== 'empty') left.push(k); });
       return left.some(function (k) {
         var id = x.id + k;
         /* 書いている途中かもしれないので、最後の保存から30秒待つ */

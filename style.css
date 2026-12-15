@@ -166,3 +166,19 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
   #i-comment, .item { padding: 18px 24px; }
 }
+
+/* ---------- ワーク2：次のアクション ---------- */
+.sec.work .km { font-size: 24px; } .sec.work .en { font-size: 17px; }
+.note .km { font-size: 17px; font-weight: 400; }
+.field { margin-top: 14px; } .field label .km, .field .km { font-size: 16px; }
+.field .chips .btn { min-width: 52px; }
+.need { color: var(--accent); margin-top: 6px; font-size: 15px; } .need .km { font-size: 15px; }
+.act h2 { align-items: center; } .act .del { margin-left: auto; font-size: 13px; border-color: var(--line); } .act .del .km { font-size: 13px; line-height: 1.4; font-weight: 400; }
+.what { font-size: 18px; overflow-wrap: anywhere; } .what .muted { font-size: 15px; }
+.meta { display: flex; flex-wrap: wrap; gap: 10px 32px; overflow-wrap: anywhere; }
+.w1 { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); } .w1 .km { font-size: 15px; } .w1 .code { flex: 0 0 36px; height: 36px; font-size: 17px; }
+.locked .act input { border-style: dashed; }
+.actn { padding: 8px 0; border-bottom: 1px solid var(--line); } .actn:last-child { border: 0; } .actn .cap { color: var(--chalk-dim); font-size: 13px; margin-top: 6px; }
+.workrow { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 12px; }
+@media (min-width: 700px) { .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } }
+.locked .act .del { display: none; }
