@@ -1,0 +1,8 @@
+# 公開しないファイル（GitHub に上げると誰でも見られるため）
+*.docx
+*.doc
+*.pdf
+*.xlsx
+*.pptx
+.DS_Store
+~$*

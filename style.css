@@ -1,0 +1,44 @@
+/* S4 Sustainability Assessment — 黒板風の共通スタイル */
+:root {
+  --board: #2a2f2d;
+  --board-2: #343a37;
+  --chalk: #EDEBE3;
+  --chalk-dim: #b5b8ae;
+  --line: #565e59;
+  --ptec: #FFF1B8;  --btec: #D3EAF8;  --kctec: #D5EDCE;
+  --ink: #23302b;       /* 薄い色のカードの上の文字 */
+  --radius: 14px;
+  --tap: 44px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--board); color: var(--chalk); }
+body {
+  font-family: "Inter", "Noto Sans Khmer", "Noto Sans JP", system-ui, sans-serif;
+  font-size: 16px; line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+h1 { font-size: 20px; margin: 4px 0 2px; }
+.muted { color: var(--chalk-dim); font-size: 14px; }
+
+/* クメール語は大きく、英語は小さく薄く */
+.km { font-family: "Noto Sans Khmer", "Inter", sans-serif; font-size: 20px; line-height: 1.7; font-weight: 600; }
+.en { font-family: "Inter", sans-serif; font-size: 15px; color: var(--chalk-dim); }
+
+.panel { background: var(--board-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; margin: 14px 0; }
+.btn {
+  min-height: var(--tap); min-width: var(--tap); padding: 10px 20px;
+  border-radius: var(--radius); border: 1.5px solid var(--chalk-dim);
+  background: transparent; color: var(--chalk); font: inherit; cursor: pointer;
+}
+.tecs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tec { border-radius: var(--radius); padding: 12px; text-align: center; font-weight: 700; color: var(--ink); }
+.tec.PTEC { background: var(--ptec); } .tec.BTEC { background: var(--btec); } .tec.KCTEC { background: var(--kctec); }
+
+/* A〜F の記号：A〜Eは全部同じ色（優劣を感じさせない）。Fだけ点線の枠 */
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
+.code {
+  flex: 0 0 44px; height: 44px; border-radius: 10px; border: 2px solid var(--chalk-dim);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px;
+}
+.code.F { border-style: dashed; }
