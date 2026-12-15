@@ -6,7 +6,7 @@
      ADMIN_PASS / VIEW_KEY / TEST_MODE という名前で入れます（手順書を参照）。
    ===================================================================== */
 
-var APP_VERSION = 'v0.3（第2段階）';
+var APP_VERSION = 'v0.4（第3段階）';
 
 var TAB = {
   tec: 'TEC',
@@ -90,6 +90,7 @@ function doGet(e) {
       case 'boot':  return json_(boot_());
       case 'check': return json_(check_());
       case 'tec':   return json_(tecNow_(p));
+      case 'screen': return json_(screen_());
       default:      return json_({ ok: true, version: APP_VERSION });
     }
   } catch (err) {
@@ -144,6 +145,7 @@ function doPost(e) {
       case 'adminBoot':   return json_(adminBoot_(b));
       case 'dash':        return json_(dash_(b));
       case 'unlock':      return json_(unlock_(b));
+      case 'setState':    return json_(setState_(b));
       default:            return json_({ ok: false, error: 'unknown action' });
     }
   } catch (err) {
@@ -266,6 +268,56 @@ function unlock_(b) {
   });
 }
 
+/* ---------- 公開と投影 ---------- */
+
+function state_() {
+  var r = rows_(TAB.state)[0] || {};
+  return { revealed: truthy_(r.revealed), focus: String(r.focus_item || '') };
+}
+
+/* 公開する・取り消す、投影する項目を選ぶ（Kinさんだけ）。focus が空なら全体の表 */
+function setState_(b) {
+  if (role_(b) !== 'super') return deny_();
+  return withLock_(function () {
+    var s = state_();
+    if (typeof b.revealed === 'boolean') s.revealed = b.revealed;
+    if (typeof b.focus === 'string') {
+      if (b.focus && !rows_(TAB.items).some(function (r) { return String(r.item_id) === b.focus; })) return { ok: false, error: 'bad item' };
+      s.focus = b.focus;
+    }
+    var range = sheet_(TAB.state).getRange(2, 1, 1, 3);
+    range.setNumberFormats([['General', '@', 'yyyy-mm-dd hh:mm:ss']]);
+    range.setValues([[s.revealed, s.focus, new Date()]]);
+    return { ok: true, state: s };
+  });
+}
+
+/* 投影画面（ログインなし）。公開の前は、回答の中身をいっさい返さない。
+   公開の後も、中身を返すのは確定したTECだけ */
+function screen_() {
+  var s = state_();
+  return {
+    ok: true, revealed: s.revealed, focus: s.revealed ? s.focus : '',
+    tecs: rows_(TAB.tec).filter(function (t) { return t.tec_id; }).map(function (t) {
+      var d = tecData_(t.tec_id), st = status_(t, d), out = { id: t.tec_id, status: st };
+      if (s.revealed && st === 'status_not_started') out.status = 'no_response';
+      if (s.revealed && st === 'status_submitted') {
+        out.items = {};
+        Object.keys(d.items).forEach(function (k) {
+          var a = d.items[k];
+          out.items[k] = { o: a.o, r: a.r, lang: a.lang, en: a.en, km: a.km };
+        });
+      }
+      return out;
+    })
+  };
+}
+
+function status_(t, d) {
+  return !truthy_(t.active) ? 'no_response' : d.submitted ? 'status_submitted'
+    : (Object.keys(d.items).length || (d.comment && d.comment.r)) ? 'status_in_progress' : 'status_not_started';
+}
+
 /* ---------- Kin画面・運営の閲覧画面 ---------- */
 
 /* super：名前＋合言葉（Kinさん）、view：運営用リンクの鍵、''：入れない。
@@ -301,14 +353,13 @@ function dash_(b) {
   if (!role) return deny_();
   var c = check_();
   return {
-    ok: true, role: role, testMode: c.testMode, unchecked: c.unchecked,
+    ok: true, role: role, state: state_(), testMode: c.testMode, unchecked: c.unchecked,
     tecs: rows_(TAB.tec).filter(function (t) { return t.tec_id; }).map(function (t) {
       var d = tecData_(t.tec_id), active = truthy_(t.active);
       return {
         id: t.tec_id, active: active, items: d.items, comment: d.comment, name: d.name, last: d.last,
         missing: missing_(d), devices: Object.keys(alive_(t.tec_id)).length,
-        status: !active ? 'no_response' : d.submitted ? 'status_submitted'
-          : (Object.keys(d.items).length || (d.comment && d.comment.r)) ? 'status_in_progress' : 'status_not_started'
+        status: status_(t, d)
       };
     })
   };

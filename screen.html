@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>S-TEC Sustainability Assessment – Screen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* 文字の大きさは --u を基準にし、1画面に収まるように screen.js が自動で調整する */
+:root { --board: #2a2f2d; --board-2: #343a37; --chalk: #EDEBE3; --dim: #b5b8ae; --line: #565e59; --ink: #23302b; --u: 16px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--board); color: var(--chalk); }
+body { font: 400 var(--u)/1.45 "Inter", "Noto Sans Khmer", sans-serif; overflow: hidden auto; }
+#app { min-height: 100%; padding: calc(var(--u) * 1) calc(var(--u) * 1.6); display: flex; flex-direction: column; gap: calc(var(--u) * 1); }
+.km { font-family: "Noto Sans Khmer", sans-serif; line-height: 1.6; font-weight: 600; }
+.en { color: var(--dim); }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 2em; }
+header .km { font-size: 1.3em; } header .en { font-size: 1.05em; }
+.tec { border-radius: .6em; padding: .3em .6em; text-align: center; font-weight: 700; font-size: 1.6em; color: var(--ink); }
+.PTEC { background: #FFF1B8; } .BTEC { background: #D3EAF8; } .KCTEC { background: #D5EDCE; }
+
+/* A〜E はすべて同じ見た目。F だけ点線 */
+.code { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border: .08em solid var(--chalk); border-radius: .3em; font-weight: 700; line-height: 1; flex: none; }
+.code.F { border-style: dashed; }
+
+/* 公開前 */
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1.4); flex: 1; }
+.wait { display: flex; flex-direction: column; }
+.wait .box { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border: 1px solid var(--line); background: var(--board-2); border-radius: .8em; margin-top: .8em; padding: 1em; }
+.wait .box .km { font-size: 2.2em; } .wait .box .en { font-size: 1.6em; }
+
+/* 表 */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 29%); gap: calc(var(--u) * 1.6); flex: 1; align-items: start; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid var(--line); padding: .22em .4em; vertical-align: middle; }
+thead th { border: 0; width: 12.5%; } thead th:first-child { width: auto; }
+thead .tec { font-size: 1.15em; padding: .3em .2em; }
+td.c { text-align: center; } td.c .code { font-size: 2em; }
+tbody th { text-align: left; font-weight: 400; padding-left: 0; } .it { display: flex; gap: .8em; }
+tbody .num { font-size: 1.4em; font-weight: 700; }
+tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } tbody .km { line-height: 1.45; }
+.legend { background: var(--board-2); border: 1px solid var(--line); border-radius: .8em; padding: .8em 1.1em; }
+.legend .o { display: flex; gap: .8em; padding: .45em 0; }
+.legend .code { font-size: 1.15em; } .legend .km { font-size: .95em; font-weight: 400; } .legend .en { font-size: .88em; }
+.st { color: var(--dim); }
+
+/* 1項目 */
+.title { display: flex; gap: 1em; align-items: flex-start; }
+.title .num { font-size: 2.6em; font-weight: 700; line-height: 1.2; }
+.title .km { font-size: 1.7em; } .title .en { font-size: 1.35em; }
+.card { display: flex; flex-direction: column; background: var(--board-2); border: 1px solid var(--line); border-radius: .8em; overflow: hidden; }
+.card .tec { border-radius: 0; }
+.card .in { padding: 1em 1.1em; }
+.card .pick { display: flex; gap: .9em; align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: .8em; }
+.card .pick .code { font-size: 3.6em; }
+.card .pick .km { font-size: 1em; font-weight: 400; } .card .pick .en { font-size: .9em; }
+.why { margin-top: .9em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.why.km { font-size: 1.3em; font-weight: 400; } .why.en { font-size: 1.15em; color: var(--chalk); }
+.tag { display: block; font: 600 12px/1.4 "Inter", sans-serif; font-size: calc(var(--u) * .75); color: var(--dim); }
+.big { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3em 1em; }
+.big .km { font-size: 1.6em; } .big .en { font-size: 1.3em; }
+
+#net { position: fixed; right: 12px; bottom: 10px; font-size: 14px; background: var(--board); border: 1px solid var(--chalk); border-radius: 8px; padding: 4px 10px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="app"><div>Loading…</div></main>
+<div id="net" role="status" hidden></div>
+<script src="config.js?v=0.6"></script>
+<script src="common.js?v=0.6"></script>
+<script src="screen.js?v=0.6"></script>
+</body>
+</html>

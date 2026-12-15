@@ -1,0 +1,96 @@
+/* 投影画面（ログインなし・操作なし）。Kin画面の操作に合わせて、3秒ごとに切り替わる。
+   点数・平均・順位・優劣の色は出さない */
+(function () {
+  var esc = S4.esc;
+  var app = document.getElementById('app'), net = document.getElementById('net');
+  var B = null, last = '', busy = false;
+
+  function L(k) { return (B && B.labels[k]) || { en: k, km: '' }; }
+  function two(o) { return (o.km ? '<div class="km">' + esc(o.km) + '</div>' : '') + '<div class="en">' + esc(o.en) + '</div>'; }
+  function code(c) { return '<span class="code ' + esc(c) + '">' + esc(c) + '</span>'; }
+  function tec(x) { return '<div class="tec ' + esc(x.id) + '">' + esc(x.id) + '</div>'; }
+  function opt(c) { return B.options.filter(function (o) { return o.code === c; })[0] || { en: '', km: '' }; }
+
+  function head() { return '<header><div>' + two(L('app_title')) + '</div><div style="text-align:right">' + two(L('section_title')) + '</div></header>'; }
+
+  /* 公開の前：確定済み・入力中・未着手だけ */
+  function waiting(d) {
+    return head() + '<div style="text-align:center">' + two(L('waiting')) + '</div><div class="three">' + d.tecs.map(function (x) {
+      return '<div class="wait">' + tec(x) + '<div class="box">' + two(L(x.status)) + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function table(d) {
+    return '<div class="main"><table><thead><tr><th></th>' + d.tecs.map(function (x) { return '<th>' + tec(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      B.items.map(function (it, i) {
+        return '<tr><th scope="row"><div class="it"><span class="num">' + esc(it.id) + '</span><div>' + two(it) + '</div></div></th>' + d.tecs.map(function (x) {
+          if (!x.items) return i ? '' : '<td class="c st" rowspan="' + B.items.length + '">' + two(L(x.status)) + '</td>';
+          var a = x.items[it.id];
+          return '<td class="c">' + (a ? code(a.o) : '–') + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table><div class="legend">' + B.options.map(function (o) {
+        return '<div class="o">' + code(o.code) + '<div>' + two(o) + '</div></div>';
+      }).join('') + '</div></div>';
+  }
+
+  /* 理由：クメール語と英語を並べ、どちらが原文かを示す */
+  function why(a) {
+    if (!a.r) return '';
+    function tag(l) { return '<span class="tag">' + esc(L(a.lang === l ? 'original' : 'translation').en) + '</span>'; }
+    var h = ['km', 'en'].filter(function (l) { return a[l]; }).map(function (l) {
+      return '<div class="why ' + l + '">' + tag(l) + esc(a[l]) + '</div>';
+    }).join('');
+    /* 原文がどちらの言葉でもない、または翻訳がまだのときも、原文は必ず出す */
+    if (!a[a.lang === 'km' ? 'km' : 'en'] || (a.lang !== 'km' && a.lang !== 'en')) h += '<div class="why en"><span class="tag">' + esc(L('original').en) + '</span>' + esc(a.r) + '</div>';
+    return h;
+  }
+
+  function focus(d, it) {
+    return '<div class="title"><span class="num">' + esc(it.id) + '</span><div>' + two(it) + '</div></div><div class="three">' + d.tecs.map(function (x) {
+      var a = x.items && x.items[it.id];
+      return '<div class="card">' + tec(x) + (a
+        ? '<div class="in"><div class="pick">' + code(a.o) + '<div>' + two(opt(a.o)) + '</div></div>' + why(a) + '</div>'
+        : '<div class="big">' + two(L(x.status)) + '</div>') + '</div>';
+    }).join('') + '</div>';
+  }
+
+  function draw(d) {
+    var it = d.revealed && B.items.filter(function (i) { return i.id === d.focus; })[0];
+    var h = !d.revealed ? waiting(d) : it ? focus(d, it) : table(d);
+    if (h === last) return;
+    last = h; app.innerHTML = h; window.scrollTo(0, 0); fit();
+  }
+
+  /* 1画面に収まる、いちばん大きい文字にする。
+     メモがとても長いときは読める大きさで止め、スクロールできるようにする */
+  function fit() {
+    var root = document.documentElement, lo = 11, hi = Math.max(14, Math.min(34, innerWidth / 48));
+    for (var i = 0; i < 8; i++) {
+      var mid = (lo + hi) / 2;
+      root.style.setProperty('--u', mid + 'px');
+      if (app.scrollHeight <= innerHeight && app.scrollWidth <= innerWidth) lo = mid; else hi = mid;
+    }
+    root.style.setProperty('--u', lo + 'px');
+  }
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);
+
+  function bad(on) { net.hidden = !on; net.textContent = on ? '⚠ ' + (B ? L('retrying').en : 'Cannot connect. Retrying…') : ''; }
+
+  function tick() {
+    if (busy) return;
+    busy = true;
+    (B ? Promise.resolve(B) : S4.get('boot')).then(function (b) {
+      if (!b.ok) throw new Error(b.error);
+      B = b;
+      return S4.get('screen');
+    }).then(function (d) {
+      busy = false;
+      if (!d.ok) throw new Error(d.error);
+      bad(false); draw(d);
+    }).catch(function () { busy = false; bad(true); });   /* 前の画面は出したまま、自動でやり直す */
+  }
+  setInterval(tick, (S4.cfg.pollSec || 3) * 1000);
+  tick();
+})();

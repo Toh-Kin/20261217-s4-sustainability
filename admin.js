@@ -6,7 +6,7 @@
   var app = document.getElementById('app');
   var key = new URLSearchParams(location.search).get('key') || '';
   var auth = key ? { key: key } : session();
-  var A = null, D = null, lang = '', timer = null, busy = false, failed = false, trAt = {};
+  var A = null, D = null, lang = '', timer = null, busy = false, failed = false, trAt = {}, stateAt = 0;
 
   /* 合言葉は、このタブを閉じるまでだけ覚える */
   function session(v) {
@@ -70,13 +70,20 @@
       '<span class="langs">' + langs.map(function (l) {
         return '<button class="btn small' + (l[0] === lang ? ' main' : '') + '" data-lang="' + l[0] + '">' + l[1] + '</button>';
       }).join('') + '</span></div><div id="warn" class="strip" role="alert" hidden></div></header>' +
-      '<div id="body"><div class="panel">' + t('loading') + '</div></div>';
+      '<section id="ctl" class="panel" hidden></section><div id="body"><div class="panel">' + t('loading') + '</div></div>';
     if (D) draw();
   }
 
   app.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.lang) { lang = b.dataset.lang; store.set('lang.' + A.role, lang); frame(); }
+    if (b.dataset.reveal) {
+      var on = b.dataset.reveal === '1';
+      var rest = D.tecs.filter(function (x) { return x.active && x.status !== 'status_submitted'; }).map(function (x) { return x.id; });
+      if (on && !confirm(plain('reveal_confirm') + (rest.length ? '\n\n' + plain('not_submitted') + ': ' + rest.join(', ') : ''))) return;
+      return state(b, on ? { revealed: true, focus: '' } : { revealed: false });
+    }
+    if ('focus' in b.dataset) return state(b, { focus: b.dataset.focus });
     if (b.dataset.unlock) {
       if (!confirm(b.dataset.unlock + '\n\n' + plain('unlock_confirm'))) return;
       b.disabled = true;
@@ -84,6 +91,30 @@
         .catch(function () { b.disabled = false; failed = true; warn(); });
     }
   });
+
+  /* 公開・投影の操作を送る。押したことが分かるよう、終わるまでボタンを止める */
+  function state(b, patch) {
+    app.querySelectorAll('#ctl button').forEach(function (x) { x.disabled = true; });
+    post('setState', patch).then(function (j) {
+      if (!j.ok) throw new Error(j.error);
+      stateAt = Date.now(); D.state = j.state; failed = false; draw(true);
+    }).catch(function () { failed = true; draw(true); });
+  }
+
+  function control() {
+    var s = D.state, sup = A.role === 'super';
+    var h = '<div class="ctlrow"><span class="state">' + (s.revealed ? '● ' + t('revealed_on') : '○ ' + t('revealed_off')) + '</span>' +
+      (sup ? '<button class="btn' + (s.revealed ? '' : ' main') + '" data-reveal="' + (s.revealed ? 0 : 1) + '">' + t(s.revealed ? 'unreveal' : 'reveal') + '</button>' : '') +
+      '<a class="btn" href="screen.html" target="_blank" rel="noopener">' + t('open_screen') + ' ↗</a></div>';
+    if (s.revealed) {
+      h += '<div class="cap">' + t('focus_title') + '</div><div class="chips">' +
+        [''].concat(A.items.map(function (i) { return i.id; })).map(function (id) {
+          return '<button class="btn small' + (s.focus === id ? ' main' : '') + '" aria-pressed="' + (s.focus === id) + '" data-focus="' + id + '"' +
+            (sup ? '' : ' disabled') + '>' + (id || t('whole_table')) + '</button>';
+        }).join('') + '</div>';
+    }
+    return h;
+  }
 
   function warn() {
     var w = document.getElementById('warn'); if (!w) return;
@@ -110,7 +141,10 @@
     return h;
   }
 
-  function draw() {
+  function draw(force) {
+    var c = document.getElementById('ctl'); c.hidden = false;
+    if (force) c.dataset.h = '';
+    put(c, control());
     var n = A.items.length;
     var h = '<div class="cols">' + D.tecs.map(function (x) {
       return '<section class="panel item ' + esc(x.id) + '"><div class="tec ' + esc(x.id) + '">' + esc(x.id) + '</div>' +
@@ -152,7 +186,10 @@
         if (j.error === 'denied') { clearInterval(timer); return start(); }
         throw new Error(j.error);
       }
-      failed = false; D = j; draw(); finishTranslations();
+      failed = false;
+      /* 操作と行きちがいで届いた少し古い状態には戻さない */
+      if (D && Date.now() - stateAt < 4000) j.state = D.state;
+      D = j; draw(); finishTranslations();
     }).catch(function () { busy = false; failed = true; warn(); });
   }
 
@@ -165,7 +202,7 @@
       return left.some(function (k) {
         var id = x.id + k;
         /* 書いている途中かもしれないので、最後の保存から30秒待つ */
-        if (!x.active || Date.now() - x.last < 30000 || Date.now() - (trAt[id] || 0) < 60000) return false;
+        if (!x.active || (x.status !== 'status_submitted' && Date.now() - x.last < 30000) || Date.now() - (trAt[id] || 0) < 60000) return false;
         trAt[id] = Date.now();
         S4.post('translate', { tec: x.id, item: k }).catch(function () {});
         return true;

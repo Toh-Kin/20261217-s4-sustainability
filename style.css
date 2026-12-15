@@ -128,3 +128,10 @@ button.tec.on::before { content: "✓"; position: absolute; top: 0; right: 8px; 
 .why { white-space: pre-wrap; }
 .orig { font-size: 14px; margin-top: 6px; white-space: pre-wrap; }
 @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+
+/* ---------- 第3段階：公開と投影の操作 ---------- */
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.ctlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ctlrow .state { margin: 0 auto 0 0; font-size: 20px; }
+#ctl .cap { margin-top: 14px; }
+#ctl .chips .btn { min-width: 56px; }
