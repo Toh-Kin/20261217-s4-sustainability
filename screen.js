@@ -1,10 +1,12 @@
-/* 投影画面（ログインなし・操作なし）。Kin画面の操作に合わせて、3秒ごとに切り替わる。
+/* 投影画面（ログインなし）。Kin画面の操作に合わせて、3秒ごとに切り替わる。
+   公開後は、一覧の行（ワーク2ではTEC）を押すと、書かれた理由が開く。この画面だけが変わる。
    点数・平均・順位・優劣の色は出さない */
 (function () {
   var esc = S4.esc;
   var app = document.getElementById('app'), net = document.getElementById('net');
   var W = 1;                 /* いまのワーク */
   var B = null, last = '', busy = false;
+  var D = null, mine = '', state = '';   /* mine = この画面で押して開いた項目・TEC */
 
   function L(k) { return (B && B.labels[k]) || { en: k, km: '' }; }
   function two(o) { return (o.km ? '<div class="km">' + esc(o.km) + '</div>' : '') + '<div class="en">' + esc(o.en) + '</div>'; }
@@ -32,15 +34,17 @@
   function table(d) {
     return '<div class="main"><table><thead><tr><th></th>' + d.tecs.map(function (x) { return '<th>' + tec(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       B.items.map(function (it, i) {
-        return '<tr><th scope="row"><div class="it"><span class="num">' + esc(it.id) + '</span><div>' + two(it) + '</div></div></th>' + d.tecs.map(function (x) {
+        return '<tr data-open="' + esc(it.id) + '" tabindex="0" role="button" aria-label="' + esc(it.id + ' ' + L('see_notes').en) + '"><th scope="row"><div class="it"><span class="num">' + esc(it.id) + '</span><div>' + two(it) + '</div></div></th>' + d.tecs.map(function (x) {
           if (!x.items) return i ? '' : '<td class="c st" rowspan="' + B.items.length + '">' + two(L(x.status)) + '</td>';
           var a = x.items[it.id];
-          return '<td class="c">' + (a ? code(a.o) : '–') + '</td>';
+          return '<td class="c">' + (a ? code(a.o) + (a.r ? NOTE : '') : '–') + '</td>';
         }).join('') + '</tr>';
-      }).join('') + '</tbody></table><div class="legend">' + B.options.map(function (o) {
+      }).join('') + '</tbody></table>' + '<div class="legend">' + B.options.map(function (o) {
         return '<div class="o">' + code(o.code) + '<div>' + two(o) + '</div></div>';
-      }).join('') + '</div></div>';
+      }).join('') + tip('see_notes') + '</div></div>';
   }
+  /* メモがあることだけを示す小さな印 */
+  var NOTE = '<svg class="note" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v8.5H7.5L4.5 14v-3H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M4.8 5.5h6.4M4.8 8h4.4" stroke="currentColor" stroke-width="1.2"/></svg>';
 
   /* 理由：クメール語と英語を並べ、どちらが原文かを示す */
   function why(a) {
@@ -54,8 +58,13 @@
     return h;
   }
 
+  /* 押して開いたときだけ出す「戻る」 */
+  function back() { return mine ? '<button type="button" class="back" data-back><span aria-hidden="true">←</span> ' + one(L('back')) + '</button>' : ''; }
+  function one(o) { return (o.km ? '<span class="km">' + esc(o.km) + '</span> ' : '') + '<span class="en">' + esc(o.en) + '</span>'; }
+  function tip(k) { return '<div class="tip">' + one(L(k)) + '</div>'; }
+
   function focus(d, it) {
-    return '<div class="title"><span class="num">' + esc(it.id) + '</span><div>' + two(it) + '</div></div><div class="three">' + d.tecs.map(function (x) {
+    return '<div class="title"><span class="num">' + esc(it.id) + '</span><div>' + two(it) + '</div>' + back() + '</div><div class="three">' + d.tecs.map(function (x) {
       var a = x.items && x.items[it.id];
       return '<div class="card">' + tec(x) + (a
         ? '<div class="in"><div class="pick">' + code(a.o) + '<div>' + two(opt(a.o)) + '</div></div>' + why(a) + '</div>'
@@ -69,23 +78,27 @@
     return h || (x.r ? '<div class="en">' + esc(x.r) + '</div>' : '');
   }
   function acts(x, wide) {
-    return '<div class="card acts' + (wide ? ' wide' : '') + '">' + tec(x) + (x.actions
+    var press = !wide && x.actions ? ' data-open="' + esc(x.id) + '" tabindex="0" role="button" aria-label="' + esc(x.id + ' ' + L('see_how').en) + '"' : '';
+    return '<div class="card acts' + (wide ? ' wide' : '') + '"' + press + '>' + tec(x) + (x.actions
       ? '<div class="in">' + Object.keys(x.actions).sort().map(function (k, i) {
         var a = x.actions[k];
         function f(label, html) { return html ? '<div><span class="tag">' + esc(L(label).en) + '</span>' + html + '</div>' : ''; }
-        return '<div class="act"><span class="num">' + (i + 1) + '</span><div class="b"><div class="what">' + (lines(a.w) || '–') + '</div><div class="meta">' +
-          f('act_how', lines(a.p)) + f('act_when', lines(a.t)) + '</div></div></div>';
+        return '<div class="act"><span class="num">' + (i + 1) + '</span><div class="b"><div class="what">' + (lines(a.w) || '–') + '</div>' + (wide ? '<div class="meta">' + f('act_how', lines(a.p)) + f('act_when', lines(a.t)) + '</div>' : '') + '</div></div>';
       }).join('') + '</div>'
       : '<div class="big">' + two(L(x.status)) + '</div>') + '</div>';
   }
   function plan(d) {
-    var one = d.tecs.filter(function (x) { return x.id === d.focus; })[0];
-    return one ? acts(one, true) : '<div class="three">' + d.tecs.map(function (x) { return acts(x); }).join('') + '</div>';
+    var t = d.tecs.filter(function (x) { return x.id === (mine || d.focus); })[0];
+    return t ? (mine ? '<div class="right">' + back() + '</div>' : '') + acts(t, true)
+      : '<div class="three">' + d.tecs.map(function (x) { return acts(x); }).join('') + '</div>' + tip('see_how');
   }
 
   function draw(d) {
-    W = d.work === 2 ? 2 : 1;
-    var it = d.revealed && B.items.filter(function (i) { return i.id === d.focus; })[0];
+    W = d.work === 2 ? 2 : 1; D = d;
+    /* Kin画面で切り替えたら、この画面で開いたものは閉じて、Kin画面に合わせる */
+    var now = [W, d.revealed, d.focus].join('|');
+    if (now !== state) { state = now; mine = ''; }
+    var it = d.revealed && B.items.filter(function (i) { return i.id === (mine || d.focus); })[0];
     var h = head() + (!d.revealed ? waiting(d) : W === 2 ? plan(d) : it ? focus(d, it) : table(d));
     if (h === last) return;
     last = h; app.innerHTML = h; window.scrollTo(0, 0); fit();
@@ -102,6 +115,18 @@
     }
     root.style.setProperty('--u', lo + 'px');
   }
+  /* 押す場所：data-open（行・TEC）と data-back（戻る）。キーボードは Enter・スペース・Esc */
+  function press(t) {
+    if (!D) return;
+    var o = t.closest && t.closest('[data-open]');
+    if (o) mine = o.dataset.open; else if (t.closest && t.closest('[data-back]')) mine = ''; else return;
+    draw(D);
+  }
+  app.addEventListener('click', function (e) { press(e.target); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && mine) { mine = ''; draw(D); }
+    else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-open]')) { e.preventDefault(); press(e.target); }
+  });
   window.addEventListener('resize', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fit);

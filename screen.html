@@ -76,6 +76,15 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 .act .meta { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin-top: .3em; } .act .meta .km { font-weight: 400; font-size: .9em; } .act .meta .en { font-size: .9em; }
 .wide .act .b { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5em; } .wide .act .meta { margin: 0; } .wide .act .meta .km, .wide .act .meta .en { font-size: 1em; }
 
+/* 押すと開くところ */
+[data-open] { cursor: pointer; } tr[data-open]:hover > * { background: #e8eff4; } .card[data-open]:hover { border-color: #2c5169; }
+:focus-visible { outline: 3px solid #2c5169; outline-offset: 2px; }
+td.c { position: relative; white-space: nowrap; } .note { width: .95em; height: .95em; position: absolute; margin-left: .35em; top: 50%; transform: translateY(-50%); color: var(--dim); }
+.back { margin-left: auto; flex: none; min-height: 44px; padding: .35em 1em; border: 1.5px solid #2c5169; border-radius: .6em; background: var(--board-2); color: var(--chalk); font: inherit; cursor: pointer; }
+.title > div { flex: 1; } .back .km, .back .en { font-size: 1em; } .right { display: flex; }
+.tip { margin-top: .5em; padding-top: .6em; border-top: 1px solid var(--line); font-size: .85em; color: var(--dim); } .tip .km { font-weight: 400; }
+#app > .tip { margin: 0; border: 0; padding: 0; text-align: center; }
+
 #net { position: fixed; right: 12px; bottom: 10px; font-size: 14px; background: var(--board); border: 1px solid var(--chalk); border-radius: 8px; padding: 4px 10px; }
 [hidden] { display: none !important; }
 </style>
@@ -83,8 +92,8 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 <body>
 <main id="app"><div>Loading…</div></main>
 <div id="net" role="status" hidden></div>
-<script src="config.js?v=1.1"></script>
-<script src="common.js?v=1.1"></script>
-<script src="screen.js?v=1.1"></script>
+<script src="config.js?v=1.2"></script>
+<script src="common.js?v=1.2"></script>
+<script src="screen.js?v=1.2"></script>
 </body>
 </html>
