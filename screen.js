@@ -66,7 +66,7 @@
         var a = x.actions[k];
         function f(label, html) { return html ? '<div><span class="tag">' + esc(L(label).en) + '</span>' + html + '</div>' : ''; }
         return '<div class="act"><span class="num">' + (i + 1) + '</span><div class="b"><div class="what">' + (lines(a.w) || '–') + '</div><div class="meta">' +
-          f('act_who', lines(a.p)) + f('act_when', lines(a.t)) + f('act_items', a.i.length ? '<div class="en">' + esc(a.i.join(', ')) + '</div>' : '') + '</div></div></div>';
+          f('act_how', lines(a.p)) + f('act_when', lines(a.t)) + '</div></div></div>';
       }).join('') + '</div>'
       : '<div class="big">' + two(L(x.status)) + '</div>') + '</div>';
   }

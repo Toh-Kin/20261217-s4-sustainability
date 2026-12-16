@@ -82,7 +82,9 @@
      数え方は確定の条件と同じ（Fは記述も書いて1問）。点数ではない */
   function sheet(body) {
     app.classList.add('wide');
-    return '<div class="sheet"><aside class="side"><nav id="prog" class="panel"></nav></aside><div class="body">' + body + '</div></div>';
+    /* ワーク2では、PCの横にワーク1の回答も置き、見ながら書けるようにする */
+    return '<div class="sheet' + (W === 2 ? ' two' : '') + '"><aside class="side"><nav id="prog" class="panel"></nav>' +
+      (W === 2 ? '<section class="panel side1"><div class="cap">' + line1(L('work1')) + '</div><div id="w1side"></div></section>' : '') + '</aside><div class="body">' + body + '</div></div>';
   }
   function isDone(a) { return !!(a && a.o && (a.o !== 'F' || (a.r || '').trim())); }
   function progress(items) {
@@ -102,7 +104,7 @@
   /* ---------- ワーク2：アクション ---------- */
   function slots() { var a = []; for (var i = 1; i <= (boot.maxActions || 5); i++) a.push('a' + i); return a; }
   function val(x) { return (x && typeof x === 'object' ? x.r : x) || ''; }
-  function filled(a) { return !!a && !!(val(a.w).trim() || val(a.p).trim() || val(a.t).trim() || (a.i || []).length); }
+  function filled(a) { return !!a && !!(val(a.w).trim() || val(a.p).trim() || val(a.t).trim()); }
   function progress2(acts) {
     var ks = slots().filter(function (k) { return filled(acts[k]); });
     var c = ks.filter(function (k) { return val(acts[k].w).trim(); }).length;
@@ -129,17 +131,22 @@
       var a = acts[k];
       function f(label, html) { return html ? '<div><div class="cap">' + line1(L(label)) + '</div>' + html + '</div>' : ''; }
       return '<section class="panel item ' + esc(me.tec) + '" id="i-' + k + '"><h2><span class="num">' + (n + 1) + '</span><div class="what">' + (both(a.w) || '–') + '</div></h2>' +
-        '<div class="meta">' + f('act_who', both(a.p)) + f('act_when', both(a.t)) + f('act_items', esc(a.i.join(', '))) + '</div></section>';
+        '<div class="meta">' + f('act_how', both(a.p)) + f('act_when', both(a.t)) + '</div></section>';
     }).join('');
   }
   /* ワーク2の間、自分のTECのワーク1の回答を読むだけで見る */
-  function work1Box() { return '<details class="panel intro"><summary><div>' + two(L('see_work1')) + '</div></summary><div id="w1"></div></details>'; }
+  function work1Box() { return '<details class="panel intro box1"><summary><div>' + two(L('see_work1')) + '</div></summary><div id="w1"></div></details>'; }
   function work1Fill(items) {
-    set('w1', boot.items.map(function (it) {
+    /* 1項目ずつ折りたたむ：閉じていても記号とメモの有無が分かり、押すと選択肢の文とメモが開く */
+    var h = boot.items.map(function (it) {
       var a = items[it.id], o = a && boot.options.filter(function (x) { return x.code === a.o; })[0];
-      return '<div class="w1"><span class="code ' + (o ? o.code : 'none') + '">' + (o ? o.code : '–') + '</span><div><b>' + esc(it.id) + '</b> ' + line1(it) +
-        (o ? '<div class="muted">' + esc(o.en) + '</div>' : '') + (a ? both(a) : '') + '</div></div>';
-    }).join(''));
+      var note = a && (a.r || '').trim();
+      return '<details class="w1"><summary><span class="code ' + (o ? o.code : 'none') + '">' + (o ? o.code : '–') + '</span><b>' + esc(it.id) + '</b>' +
+        '<span class="short">' + esc(it.en) + '</span></summary><div class="open">' + two(it) +
+        (o ? '<div class="pick1">' + two(o) + '</div>' : '') +
+        (note ? '<div class="note1">' + both(a) + '</div>' : '') + '</div></details>';
+    }).join('');
+    set('w1', h); set('w1side', h);
   }
   function hintBox() {
     return '<details class="panel intro"><summary><div>' + two(L('hint_open')) + '</div></summary><div class="para">' + two(L('comment_prompt')) + '</div></details>';
@@ -234,7 +241,7 @@
   /* =====================================================================
      入力
      ワーク1：d.items[項目] = { o 選択, r 理由, id この内容のID, dirty まだ送っていない, tr 翻訳がまだ }
-     ワーク2：d.items[a1〜a5] = { w 何を, p だれが, t いつまでに, i 関係する項目, id, dirty, tr }
+     ワーク2：d.items[a1〜a5] = { w 何を, p どうやって, t いつまでに, id, dirty, tr }
      内容は変わるたびに端末に残す。送れなければ残ったまま、つながったら送る。
      ===================================================================== */
   var d = null, timer = null, busy = false, online = true, retryAt = 0, pollAt = 0, trTries = {};
@@ -243,7 +250,7 @@
 
   function dataKey() { return (W === 2 ? 'act.' : 'data.') + me.tec; }
   function keep() { store.set(dataKey(), d); }
-  function entry(key) { return d.items[key] || (d.items[key] = W === 2 ? { w: '', p: '', t: '', i: [] } : { o: '', r: '' }); }
+  function entry(key) { return d.items[key] || (d.items[key] = W === 2 ? { w: '', p: '', t: '' } : { o: '', r: '' }); }
   function keys() { return W === 2 ? slots() : boot.items.map(function (i) { return i.id; }); }
   function box(key) { return document.getElementById('r-' + key); }
   function writing(key) { var sec = document.getElementById('i-' + key), el = document.activeElement; return !!sec && sec.contains(el) && /^(TEXTAREA|INPUT)$/.test(el.tagName); }
@@ -251,7 +258,7 @@
   function send(key) {
     var en = entry(key), who = { id: en.id, tec: me.tec, name: me.name || '', device: device };
     return W === 2
-      ? S4.post('saveAction', Object.assign(who, { slot: key, what: en.w, who: en.p, when: en.t, items: en.i }))
+      ? S4.post('saveAction', Object.assign(who, { slot: key, what: en.w, how: en.p, when: en.t }))
       : S4.post('saveAnswer', Object.assign(who, { item: key, option: en.o, reason: en.r }));
   }
 
@@ -280,19 +287,14 @@
         return '<section class="panel item act ' + esc(me.tec) + '" id="i-' + k + '" hidden><h2><span class="num"></span><div>' + line1(L('act_title')) + '</div>' +
           '<button class="btn small del" data-del="' + k + '">✕ ' + line1(L('act_del')) + '</button></h2>' +
           f('w', 'act_what', 3, 2000) + '<div class="need" data-need hidden>' + line1(L('act_need')) + '</div>' +
-          '<div class="pair">' + f('p', 'act_who', 0, 300) + f('t', 'act_when', 0, 300) + '</div>' +
-          '<div class="field"><div>' + line1(L('act_items')) + '</div><div class="chips">' + boot.items.map(function (it) {
-            return '<button class="btn small" data-rel="' + it.id + '" data-slot="' + k + '" aria-pressed="false" title="' + esc(it.en) + '">' + esc(it.id) + '</button>';
-          }).join('') + '</div></div><div class="tr" id="t-' + k + '"></div></section>';
+          '<div class="pair">' + f('p', 'act_how', 3, 2000) + f('t', 'act_when', 0, 300) + '</div>' +
+          '<div class="tr" id="t-' + k + '"></div></section>';
       }).join('') +
       '<button class="btn wide" id="add" data-add>＋ ' + line1(L('act_add')) + '</button>';
   }
   function fill2(k) {
     var en = entry(k);
     ['w', 'p', 't'].forEach(function (n) { var el = document.getElementById('f-' + k + '-' + n); if (el.value !== en[n]) el.value = en[n]; });
-    document.querySelectorAll('[data-slot="' + k + '"]').forEach(function (b) {
-      var on = en.i.indexOf(b.dataset.rel) >= 0; b.classList.toggle('main', on); b.setAttribute('aria-pressed', on);
-    });
   }
   /* 書いてある枠と、足した枠だけを出す。何もなければ1つ目を出す */
   function show2() {
@@ -364,20 +366,14 @@
       document.getElementById('f-' + free + '-w').focus({ preventScroll: true });
       return;
     }
-    var k = b.dataset.del || b.dataset.slot; if (!k) return;
+    var k = b.dataset.del; if (!k) return;
     var en = entry(k);
-    if (b.dataset.del) {
-      if (opened === k) opened = 0;
-      if (!filled(en)) return show2();
-      if (!confirm(plain(L('act_del')) + '?')) return;
-      en.w = en.p = en.t = ''; en.i = []; en.tr = false;
-      set('t-' + k, '');
-    } else {
-      var at = en.i.indexOf(b.dataset.rel);
-      if (at >= 0) en.i.splice(at, 1); else en.i.push(b.dataset.rel);
-      en.i.sort();
-    }
-    touch(k); typedAt[k] = b.dataset.del ? 0 : Date.now() - TYPING_WAIT / 2;
+    if (opened === k) opened = 0;
+    if (!filled(en)) return show2();
+    if (!confirm(plain(L('act_del')) + '?')) return;
+    en.w = en.p = en.t = ''; en.tr = false;
+    set('t-' + k, '');
+    touch(k); typedAt[k] = 0;
     fill2(k); show2(); finish(); tick();
   }
 
@@ -442,7 +438,7 @@
     app.classList.toggle('locked', on);
     app.querySelectorAll('.choice').forEach(function (b) { b.disabled = on; });
     app.querySelectorAll('textarea, .act input').forEach(function (t) { t.readOnly = on; });
-    app.querySelectorAll('[data-rel], [data-del]').forEach(function (b) { b.disabled = on; });
+    app.querySelectorAll('[data-del]').forEach(function (b) { b.disabled = on; });
     if (W === 2) { if (on) opened = 0; show2(); }
     top.hidden = !on; top.innerHTML = on ? '✓ ' + line1(L('submitted_msg')) : '';
     finish();
@@ -565,10 +561,10 @@
     work1Fill(j.items);
     keys().forEach(function (k) {
       var s = j.actions[k], en = entry(k);
-      var v = s ? { w: s.w.r, p: s.p.r, t: s.t.r, i: s.i } : { w: '', p: '', t: '', i: [] };
-      var differs = v.w !== en.w || v.p !== en.p || v.t !== en.t || v.i.join() !== en.i.join();
+      var v = s ? { w: s.w.r, p: s.p.r, t: s.t.r } : { w: '', p: '', t: '' };
+      var differs = v.w !== en.w || v.p !== en.p || v.t !== en.t;
       if (en.dirty || writing(k) || differs && Date.now() - (savedAt[k] || 0) < OWN_SAVE_HOLD) return;
-      if (differs) { en.w = v.w; en.p = v.p; en.t = v.t; en.i = v.i.slice(); en.tr = false; fill2(k); changed = true; }
+      if (differs) { en.w = v.w; en.p = v.p; en.t = v.t; en.tr = false; fill2(k); changed = true; }
       /* もう一方の言葉の訳 */
       var tr = !s ? [] : [s.w, s.p, s.t].map(function (x) { return x.lang === 'km' ? x.en : x.km; }).filter(Boolean);
       set('t-' + k, tr.length ? '<span class="muted">' + esc(L('translation').en) + ':</span> ' + tr.map(esc).join(' ／ ') : '');

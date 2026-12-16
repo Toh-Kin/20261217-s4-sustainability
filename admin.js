@@ -183,7 +183,7 @@
         return ks.map(function (k, i) {
           var a = x.actions[k];
           function f(label, html) { return html ? '<div class="cap">' + t(label) + '</div>' + html : ''; }
-          return '<div class="actn"><b>' + (i + 1) + '.</b> ' + (text(a.w) || '–') + f('act_who', text(a.p)) + f('act_when', text(a.t)) + f('act_items', esc(a.i.join(', '))) + '</div>';
+          return '<div class="actn"><b>' + (i + 1) + '.</b> ' + (text(a.w) || '–') + f('act_how', text(a.p)) + f('act_when', text(a.t)) + '</div>';
         }).join('') || '<span class="muted">–</span>';
       });
       h += '<div class="sec work">' + t('work1') + '</div>';

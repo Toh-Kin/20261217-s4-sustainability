@@ -6,7 +6,7 @@
      ADMIN_PASS / VIEW_KEY / TEST_MODE という名前で入れます（手順書を参照）。
    ===================================================================== */
 
-var APP_VERSION = 'v0.6（ワーク1・2）';
+var APP_VERSION = 'v0.7（ワーク2の欄を整理）';
 
 var TAB = {
   tec: 'TEC',
@@ -89,9 +89,8 @@ function setup2_forms() {
       form.setDescription([L.work2, L.work2_lead, L.comment_prompt].map(both_).join('\n\n'));
       for (var n = 1; n <= MAX_ACTIONS; n++) {
         form.addParagraphTextItem().setTitle(n + '.  ' + both_(L.act_what)).setRequired(n === 1);
-        form.addTextItem().setTitle(n + '.  ' + both_(L.act_who));
+        form.addParagraphTextItem().setTitle(n + '.  ' + both_(L.act_how));
         form.addTextItem().setTitle(n + '.  ' + both_(L.act_when));
-        form.addTextItem().setTitle(n + '.  ' + both_(L.act_items)).setHelpText('4.1 - 4.9');
       }
     });
   });
@@ -212,16 +211,16 @@ function tecData_(tec) {
     if (r.recorder_name) out.name = clean_(r.recorder_name);
     out.last = Math.max(out.last, time_(r.timestamp));
   });
-  rows_(TAB.actions).forEach(function (r) {
+  actionRows_().forEach(function (r) {
     if (r.tec !== tec || !r.action_id) return;
     function f(name, short) {
       var t = clean_(r[name]);
       return { r: t, lang: t.trim() ? lang_(t) : '', en: clean_(r[short + '_en']), km: clean_(r[short + '_km']), ja: clean_(r[short + '_ja']) };
     }
-    var a = { w: f('what', 'what'), p: f('who', 'who'), t: f('by_when', 'when'),
-              i: String(r.related_items || '').split(/,\s*/).filter(String), st: r.translate_status };
+    /* w 何をするか、p どうやって、t いつまでに */
+    var a = { w: f('what', 'what'), p: f('how', 'how'), t: f('by_when', 'when'), st: r.translate_status };
     /* 全部空にしたアクションは、ないものとして扱う */
-    if (a.w.r.trim() || a.p.r.trim() || a.t.r.trim() || a.i.length) out.actions[r.slot] = a;
+    if (a.w.r.trim() || a.p.r.trim() || a.t.r.trim()) out.actions[r.slot] = a;
     else delete out.actions[r.slot];
     if (r.recorder_name) out.name = clean_(r.recorder_name);
     out.last = Math.max(out.last, time_(r.timestamp));
@@ -250,7 +249,7 @@ function plainActions_(all) {
   function f(x) { return { r: x.r, lang: x.lang, en: x.en, km: x.km }; }
   Object.keys(all).sort().forEach(function (k) {
     var a = all[k];
-    out[k] = { w: f(a.w), p: f(a.p), t: f(a.t), i: a.i, st: a.st };
+    out[k] = { w: f(a.w), p: f(a.p), t: f(a.t), st: a.st };
   });
   return out;
 }
@@ -473,12 +472,11 @@ function saveAction_(b) {
   if (!tecOk_(b.tec)) return { ok: false, error: 'unknown tec' };
   var slot = String(b.slot || '');
   if (!/^a[1-9]$/.test(slot) || Number(slot.slice(1)) > MAX_ACTIONS || !b.id) return { ok: false, error: 'bad action' };
-  var text = [String(b.what || '').slice(0, 2000), String(b.who || '').slice(0, 300), String(b.when || '').slice(0, 300)];
-  var items = (Array.isArray(b.items) ? b.items : []).map(String).filter(function (x) { return /^4\.[1-9]$/.test(x); }).sort();
+  var text = [String(b.what || '').slice(0, 2000), String(b.how || b.who || '').slice(0, 2000), String(b.when || '').slice(0, 300)];
   return withLock_(function () {
     if (isSubmitted_(b.tec, 2)) return { ok: true, locked: true };
     var last = null, dup = false;
-    rows_(TAB.actions).forEach(function (r) {
+    actionRows_().forEach(function (r) {
       if (String(r.action_id) === String(b.id)) dup = true;
       if (r.tec === b.tec && r.slot === slot) last = r;
     });
@@ -487,14 +485,21 @@ function saveAction_(b) {
     var same = last && actionText_(last).join('\n') === text.join('\n');
     var tr = same ? ACTION_TR.map(function (c) { return clean_(last[c]); }).concat(last.translate_status)
       : ACTION_TR.map(function () { return ''; }).concat(text.join('').trim() ? 'pending' : 'empty');
-    append_(TAB.actions, [String(b.id), new Date(), b.tec, slot].concat(text, items.join(', '), tr,
+    append_(TAB.actions, [String(b.id), new Date(), b.tec, slot].concat(text, '', tr,
       [String(b.name || '').slice(0, 100), String(b.device || '').slice(0, 60)]));
     bump_(b.tec);
     return { ok: true };
   });
 }
-var ACTION_TR = ['what_en', 'who_en', 'when_en', 'what_km', 'who_km', 'when_km', 'what_ja', 'who_ja', 'when_ja'];
-function actionText_(r) { return [clean_(r.what), clean_(r.who), clean_(r.by_when)]; }
+/* アクションの行を読む。2列目の見出しが前の名前（who）のままでも、how として読む */
+function actionRows_() {
+  return rows_(TAB.actions).map(function (r) {
+    ['', '_en', '_km', '_ja'].forEach(function (x) { if (r['how' + x] === undefined) r['how' + x] = r['who' + x]; });
+    return r;
+  });
+}
+var ACTION_TR = ['what_en', 'how_en', 'when_en', 'what_km', 'how_km', 'when_km', 'what_ja', 'how_ja', 'when_ja'];
+function actionText_(r) { return [clean_(r.what), clean_(r.how), clean_(r.by_when)]; }
 
 /* いちばん新しい理由（item が a1〜a5 ならアクション）を翻訳して、同じ行に書き足す */
 function translateLatest_(b) {
@@ -503,7 +508,7 @@ function translateLatest_(b) {
   function source(r) { return isA ? actionText_(r) : [clean_(r.reason_original)]; }
   function latest() {
     var found = null;
-    rows_(tab).forEach(function (r, i) {
+    (isA ? actionRows_() : rows_(tab)).forEach(function (r, i) {
       if (r.tec === b.tec && String(isA ? r.slot : r.item_id) === String(b.item)) found = { row: i + 2, r: r };
     });
     return found;
