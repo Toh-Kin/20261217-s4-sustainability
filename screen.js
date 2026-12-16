@@ -46,16 +46,14 @@
   /* メモがあることだけを示す小さな印 */
   var NOTE = '<svg class="note" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v8.5H7.5L4.5 14v-3H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M4.8 5.5h6.4M4.8 8h4.4" stroke="currentColor" stroke-width="1.2"/></svg>';
 
-  /* 理由：クメール語と英語を並べ、どちらが原文かを示す */
+  /* 書かれた文：原文を主にして先に、翻訳はその下に小さく出す */
+  function trans(a) { return ['km', 'en'].filter(function (l) { return l !== a.lang && a[l] && a[l] !== a.r; }); }
   function why(a) {
     if (!a.r) return '';
-    function tag(l) { return '<span class="tag">' + esc(L(a.lang === l ? 'original' : 'translation').en) + '</span>'; }
-    var h = ['km', 'en'].filter(function (l) { return a[l]; }).map(function (l) {
-      return '<div class="why ' + l + '">' + tag(l) + esc(a[l]) + '</div>';
-    }).join('');
-    /* 原文がどちらの言葉でもない、または翻訳がまだのときも、原文は必ず出す */
-    if (!a[a.lang === 'km' ? 'km' : 'en'] || (a.lang !== 'km' && a.lang !== 'en')) h += '<div class="why en"><span class="tag">' + esc(L('original').en) + '</span>' + esc(a.r) + '</div>';
-    return h;
+    function tag(k) { return '<span class="tag">' + esc(L(k).en) + '</span>'; }
+    var t = trans(a);
+    return '<div class="why orig ' + (a.lang === 'km' ? 'km' : '') + '">' + tag('original') + esc(a.r) + '</div>' +
+      (t.length ? '<div class="why tr">' + tag('translation') + t.map(function (l) { return '<div class="' + l + '">' + esc(a[l]) + '</div>'; }).join('') + '</div>' : '');
   }
 
   /* 押して開いたときだけ出す「戻る」 */
@@ -72,10 +70,11 @@
     }).join('') + '</div>';
   }
 
-  /* ワーク2：アクション。クメール語と英語を並べる */
+  /* ワーク2：アクション。理由と同じく、原文を主に、翻訳を小さく */
   function lines(x) {
-    var h = ['km', 'en'].filter(function (l) { return x[l]; }).map(function (l) { return '<div class="' + l + '">' + esc(x[l]) + '</div>'; }).join('');
-    return h || (x.r ? '<div class="en">' + esc(x.r) + '</div>' : '');
+    if (!x.r) return '';
+    return '<div class="orig ' + (x.lang === 'km' ? 'km' : '') + '">' + esc(x.r) + '</div>' +
+      trans(x).map(function (l) { return '<div class="tr ' + l + '">' + esc(x[l]) + '</div>'; }).join('');
   }
   function acts(x, wide) {
     var press = !wide && x.actions ? ' data-open="' + esc(x.id) + '" tabindex="0" role="button" aria-label="' + esc(x.id + ' ' + L('see_how').en) + '"' : '';

@@ -64,7 +64,9 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 .card .pick .code { font-size: 2.4em; }
 .card .pick .km { font-size: 1em; font-weight: 400; } .card .pick .en { font-size: .9em; }
 .why { margin-top: .9em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.why.km { font-size: 1.1em; font-weight: 400; } .why.en { font-size: 1em; color: var(--chalk); }
+/* 原文が主。翻訳は小さく、ほんの少し薄く */
+.why.orig { font-size: 1.3em; font-weight: 400; } .why.tr { font-size: .95em; }
+.tr, .tr .km, .tr .en { color: #45524d; } .tr .km, .tr.km { font-weight: 400; }
 .tag { display: block; font: 600 12px/1.4 "Inter", sans-serif; font-size: calc(var(--u) * .75); color: var(--dim); }
 .big { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3em 1em; }
 .big .km { font-size: 1.25em; } .big .en { font-size: 1.05em; }
@@ -72,9 +74,9 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 /* ワーク2 */
 .act { display: flex; gap: .7em; padding: .6em 0; border-bottom: 1px solid var(--line); } .act:last-child { border: 0; }
 .act .num { font-size: 1.5em; font-weight: 700; line-height: 1.3; } .act .b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.act .what .km { font-size: 1.15em; } .act .what .en { font-size: 1.05em; color: var(--chalk); }
-.act .meta { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin-top: .3em; } .act .meta .km { font-weight: 400; font-size: .9em; } .act .meta .en { font-size: .9em; }
-.wide .act .b { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5em; } .wide .act .meta { margin: 0; } .wide .act .meta .km, .wide .act .meta .en { font-size: 1em; }
+.act .what .orig { font-size: 1.2em; font-weight: 600; } .act .what .tr { font-size: .95em; color: #45524d; }
+.act .meta { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin-top: .3em; } .act .meta .orig { font-weight: 400; } .act .meta .tr { font-size: .88em; }
+.wide .act .b { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5em; } .wide .act .meta { margin: 0; }
 
 /* 押すと開くところ */
 [data-open] { cursor: pointer; } tr[data-open]:hover > * { background: #e8eff4; } .card[data-open]:hover { border-color: #2c5169; }
@@ -92,8 +94,8 @@ td.c { position: relative; white-space: nowrap; } .note { width: .95em; height: 
 <body>
 <main id="app"><div>Loading…</div></main>
 <div id="net" role="status" hidden></div>
-<script src="config.js?v=1.2"></script>
-<script src="common.js?v=1.2"></script>
-<script src="screen.js?v=1.2"></script>
+<script src="config.js?v=1.3"></script>
+<script src="common.js?v=1.3"></script>
+<script src="screen.js?v=1.3"></script>
 </body>
 </html>
