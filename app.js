@@ -69,9 +69,15 @@
     refresh();
   }
 
+  /* 題名は「本題 – 副題 –」の形なら、副題を下の行に小さく出す */
+  function title() {
+    var s = L('app_title').en, i = s.indexOf(' – ');
+    return i < 0 ? '<b>' + esc(s) + '</b>' : '<div class="ttl"><b>' + esc(s.slice(0, i)) + '</b><span>' + esc(s.slice(i + 1)) + '</span></div>';
+  }
+
   function head(tec, status) {
     return '<header class="top"><div class="row">' +
-      (tec ? '<button class="btn small" data-home>← ' + esc(L('back').en) + '</button><span class="tec tag ' + esc(tec) + '">' + esc(tec) + '</span>' : '<b>' + esc(L('app_title').en) + '</b>') +
+      (tec ? '<button class="btn small" data-home>← ' + esc(L('back').en) + '</button><span class="tec tag ' + esc(tec) + '">' + esc(tec) + '</span>' : title()) +
       (status ? '<span id="net" class="net" role="status"></span>' : '') + '</div>' +
       (tec ? '<div id="prog-top" class="prog-top"></div>' : '') +
       (status ? '<div id="others" class="strip" role="status" hidden></div>' : '') + '</header>' +
