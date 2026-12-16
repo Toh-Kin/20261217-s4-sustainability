@@ -75,7 +75,7 @@
       (status ? '<span id="net" class="net" role="status"></span>' : '') + '</div>' +
       (tec ? '<div id="prog-top" class="prog-top"></div>' : '') +
       (status ? '<div id="others" class="strip" role="status" hidden></div>' : '') + '</header>' +
-      (boot.testMode ? '<div class="test">TEST MODE – Khmer texts include machine translation</div>' : '');
+      (boot.testMode ? '<div class="test">Khmer texts are translated by AI</div>' : '');
   }
 
   /* 回答の進み具合：PCでは横の一覧、スマホでは上の細い帯。
