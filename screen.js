@@ -12,11 +12,19 @@
   function tec(x) { return '<div class="tec ' + esc(x.id) + '">' + esc(x.id) + '</div>'; }
   function opt(c) { return B.options.filter(function (o) { return o.code === c; })[0] || { en: '', km: '' }; }
 
-  function head() { return '<header><div>' + two(L('app_title')) + '</div><div style="text-align:right">' + two(L(W === 2 ? 'work2' : 'work1')) + '</div></header>'; }
+  /* どの画面でも上に出す帯：いまのワークを濃い色で、もう一方を薄く並べる。
+     文言は「Work 1: …」の形なので、区切りの前を番号、後ろを題にする */
+  function cut(s, mark) { var i = (s || '').indexOf(mark); return i < 0 ? ['', s || ''] : [s.slice(0, i).trim(), s.slice(i + 1).trim()]; }
+  function step(n) {
+    var l = L('work' + n), en = cut(l.en, ':'), km = cut(l.km, '៖'), on = W === n;
+    return '<div class="step' + (on ? ' on' : '') + '"' + (on ? ' aria-current="step"' : '') + '><span class="n">' + esc(en[0] || 'Work ' + n) + '</span><div>' +
+      two({ km: km[1], en: en[1] }) + '</div></div>';
+  }
+  function head() { return '<header>' + step(1) + '<span class="arrow" aria-hidden="true">→</span>' + step(2) + '</header>'; }
 
   /* 公開の前：確定済み・入力中・未着手だけ */
   function waiting(d) {
-    return head() + '<div style="text-align:center">' + two(L('waiting')) + '</div><div class="three">' + d.tecs.map(function (x) {
+    return '<div class="lead">' + two(L('waiting')) + '</div><div class="three">' + d.tecs.map(function (x) {
       return '<div class="wait">' + tec(x) + '<div class="box">' + two(L(x.status)) + '</div></div>';
     }).join('') + '</div>';
   }
@@ -72,22 +80,21 @@
   }
   function plan(d) {
     var one = d.tecs.filter(function (x) { return x.id === d.focus; })[0];
-    return '<div class="title"><div>' + two(L('work2')) + '</div></div>' +
-      (one ? acts(one, true) : '<div class="three">' + d.tecs.map(function (x) { return acts(x); }).join('') + '</div>');
+    return one ? acts(one, true) : '<div class="three">' + d.tecs.map(function (x) { return acts(x); }).join('') + '</div>';
   }
 
   function draw(d) {
     W = d.work === 2 ? 2 : 1;
     var it = d.revealed && B.items.filter(function (i) { return i.id === d.focus; })[0];
-    var h = !d.revealed ? waiting(d) : W === 2 ? plan(d) : it ? focus(d, it) : table(d);
+    var h = head() + (!d.revealed ? waiting(d) : W === 2 ? plan(d) : it ? focus(d, it) : table(d));
     if (h === last) return;
     last = h; app.innerHTML = h; window.scrollTo(0, 0); fit();
   }
 
-  /* 1画面に収まる、いちばん大きい文字にする。
+  /* 1画面に収まる文字の大きさにする。中身が少なくても、上限より大きくはしない。
      メモがとても長いときは読める大きさで止め、スクロールできるようにする */
   function fit() {
-    var root = document.documentElement, lo = 11, hi = Math.max(14, Math.min(34, innerWidth / 48));
+    var root = document.documentElement, lo = 11, hi = Math.max(14, Math.min(28, innerWidth / 80));
     for (var i = 0; i < 8; i++) {
       var mid = (lo + hi) / 2;
       root.style.setProperty('--u', mid + 'px');

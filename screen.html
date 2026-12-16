@@ -17,9 +17,15 @@ body { font: 400 var(--u)/1.45 "Inter", "Noto Sans Khmer", sans-serif; overflow:
 #app { min-height: 100%; padding: calc(var(--u) * 1) calc(var(--u) * 1.6); display: flex; flex-direction: column; gap: calc(var(--u) * 1); }
 .km { font-family: "Noto Sans Khmer", sans-serif; line-height: 1.6; font-weight: 600; }
 .en { color: var(--dim); }
-header { display: flex; justify-content: space-between; align-items: baseline; gap: 2em; }
-header .km { font-size: 1.3em; } header .en { font-size: 1.05em; }
-.tec { border-radius: .6em; padding: .3em .6em; text-align: center; font-weight: 700; font-size: 1.6em; color: var(--ink); }
+/* 上の帯：いまのワークは濃い紺、もう一方は薄く */
+header { display: flex; align-items: stretch; gap: .8em; }
+.step { flex: 1; display: flex; align-items: center; gap: 1em; padding: .5em 1em; border: 1px solid var(--line); border-radius: .7em; color: var(--dim); }
+.step .n { font-size: 1.15em; font-weight: 700; white-space: nowrap; } .step .km { font-size: .95em; line-height: 1.5; } .step .en { font-size: .85em; line-height: 1.35; }
+.step.on { flex: 2.4; background: #2c5169; border-color: #2c5169; color: #fff; }
+.step.on .n { font-size: 1.9em; } .step.on .km { font-size: 1.3em; } .step.on .en { font-size: 1.05em; color: #fff; }
+.arrow { align-self: center; font-size: 1.4em; color: var(--dim); }
+.lead { text-align: center; } .lead .km { font-size: 1.25em; }
+.tec { border-radius: .6em; padding: .3em .6em; text-align: center; font-weight: 700; font-size: 1.25em; color: var(--ink); }
 .PTEC { background: #FFF1B8; } .BTEC { background: #D3EAF8; } .KCTEC { background: #D5EDCE; }
 
 /* A〜E はすべて同じ見た目。F だけ点線 */
@@ -30,7 +36,7 @@ header .km { font-size: 1.3em; } header .en { font-size: 1.05em; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 1.4); flex: 1; }
 .wait { display: flex; flex-direction: column; }
 .wait .box { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border: 1px solid var(--line); background: var(--board-2); border-radius: .8em; margin-top: .8em; padding: 1em; }
-.wait .box .km { font-size: 2.2em; } .wait .box .en { font-size: 1.6em; }
+.wait .box .km { font-size: 1.5em; } .wait .box .en { font-size: 1.15em; }
 
 /* 表 */
 .main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 29%); gap: calc(var(--u) * 1.6); flex: 1; align-items: start; }
@@ -38,7 +44,7 @@ table { width: 100%; border-collapse: collapse; }
 th, td { border-bottom: 1px solid var(--line); padding: .22em .4em; vertical-align: middle; }
 thead th { border: 0; width: 12.5%; } thead th:first-child { width: auto; }
 thead .tec { font-size: 1.15em; padding: .3em .2em; }
-td.c { text-align: center; } td.c .code { font-size: 2em; }
+td.c { text-align: center; } td.c .code { font-size: 1.7em; }
 tbody th { text-align: left; font-weight: 400; padding-left: 0; } .it { display: flex; gap: .8em; }
 tbody .num { font-size: 1.4em; font-weight: 700; }
 tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } tbody .km { line-height: 1.45; }
@@ -49,26 +55,26 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 
 /* 1項目 */
 .title { display: flex; gap: 1em; align-items: flex-start; }
-.title .num { font-size: 2.6em; font-weight: 700; line-height: 1.2; }
-.title .km { font-size: 1.7em; } .title .en { font-size: 1.35em; }
+.title .num { font-size: 2em; font-weight: 700; line-height: 1.2; }
+.title .km { font-size: 1.35em; } .title .en { font-size: 1.1em; }
 .card { display: flex; flex-direction: column; background: var(--board-2); border: 1px solid var(--line); border-radius: .8em; overflow: hidden; }
 .card .tec { border-radius: 0; }
 .card .in { padding: 1em 1.1em; }
 .card .pick { display: flex; gap: .9em; align-items: flex-start; border-bottom: 1px solid var(--line); padding-bottom: .8em; }
-.card .pick .code { font-size: 3.6em; }
+.card .pick .code { font-size: 2.4em; }
 .card .pick .km { font-size: 1em; font-weight: 400; } .card .pick .en { font-size: .9em; }
 .why { margin-top: .9em; white-space: pre-wrap; overflow-wrap: anywhere; }
-.why.km { font-size: 1.3em; font-weight: 400; } .why.en { font-size: 1.15em; color: var(--chalk); }
+.why.km { font-size: 1.1em; font-weight: 400; } .why.en { font-size: 1em; color: var(--chalk); }
 .tag { display: block; font: 600 12px/1.4 "Inter", sans-serif; font-size: calc(var(--u) * .75); color: var(--dim); }
 .big { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3em 1em; }
-.big .km { font-size: 1.6em; } .big .en { font-size: 1.3em; }
+.big .km { font-size: 1.25em; } .big .en { font-size: 1.05em; }
 
 /* ワーク2 */
 .act { display: flex; gap: .7em; padding: .6em 0; border-bottom: 1px solid var(--line); } .act:last-child { border: 0; }
 .act .num { font-size: 1.5em; font-weight: 700; line-height: 1.3; } .act .b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .act .what .km { font-size: 1.15em; } .act .what .en { font-size: 1.05em; color: var(--chalk); }
 .act .meta { display: flex; flex-wrap: wrap; gap: .3em 1.4em; margin-top: .3em; } .act .meta .km { font-weight: 400; font-size: .9em; } .act .meta .en { font-size: .9em; }
-.wide .act .b { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5em; } .wide .act .meta { margin: 0; } .wide .act .meta .km, .wide .act .meta .en { font-size: 1.05em; }
+.wide .act .b { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5em; } .wide .act .meta { margin: 0; } .wide .act .meta .km, .wide .act .meta .en { font-size: 1em; }
 
 #net { position: fixed; right: 12px; bottom: 10px; font-size: 14px; background: var(--board); border: 1px solid var(--chalk); border-radius: 8px; padding: 4px 10px; }
 [hidden] { display: none !important; }
@@ -77,8 +83,8 @@ tbody .km { font-size: 1em; } tbody .en { font-size: .88em; line-height: 1.3; } 
 <body>
 <main id="app"><div>Loading…</div></main>
 <div id="net" role="status" hidden></div>
-<script src="config.js?v=1.0"></script>
-<script src="common.js?v=1.0"></script>
-<script src="screen.js?v=1.0"></script>
+<script src="config.js?v=1.1"></script>
+<script src="common.js?v=1.1"></script>
+<script src="screen.js?v=1.1"></script>
 </body>
 </html>
